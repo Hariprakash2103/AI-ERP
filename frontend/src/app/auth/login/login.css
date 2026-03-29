@@ -1,0 +1,196 @@
+/* ===============================
+   AGRI TECH PROFESSIONAL LOGIN
+================================*/
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:'Poppins',sans-serif;
+}
+
+body{
+  background:linear-gradient(120deg,#eef7ee,#f9fbf6);
+}
+
+/* ===== WRAPPER ===== */
+.login-wrapper{
+  display:flex;
+  min-height:100vh;
+}
+
+/* ===== LEFT AGRI PANEL ===== */
+.login-left{
+  flex:1;
+  background:linear-gradient(135deg,#1b5e20,#4caf50);
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  padding:60px;
+  text-align:center;
+  position:relative;
+  overflow:hidden;
+}
+
+/* soft farming glow */
+.login-left::before{
+  content:"";
+  position:absolute;
+  width:450px;
+  height:450px;
+  background:rgba(255,255,255,0.12);
+  border-radius:50%;
+  top:-120px;
+  left:-120px;
+  filter:blur(80px);
+}
+
+/* branding */
+.brand h1{
+  font-size:40px;
+  font-weight:600;
+  letter-spacing:.5px;
+}
+
+.brand p{
+  margin-top:12px;
+  max-width:380px;
+  line-height:1.6;
+  opacity:.9;
+}
+
+/* image */
+.side-img{
+  width:100%;
+  max-width:330px;
+  margin-top:40px;
+  border-radius:16px;
+  box-shadow:0 20px 45px rgba(0,0,0,.25);
+  transition:.4s;
+}
+
+.side-img:hover{
+  transform:translateY(-8px) scale(1.04);
+}
+
+/* ===== RIGHT PANEL ===== */
+.login-right{
+  flex:1;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:40px;
+}
+
+/* ===== LOGIN CARD ===== */
+.login-form{
+  width:100%;
+  max-width:420px;
+  background:#ffffffcc;
+  backdrop-filter:blur(12px);
+  padding:45px 35px;
+  border-radius:18px;
+  box-shadow:0 15px 35px rgba(27,94,32,.15);
+  border:1px solid #e8f5e9;
+}
+
+/* titles */
+.login-form h2{
+  color:#1b5e20;
+  margin-bottom:5px;
+}
+
+.login-form p{
+  color:#6b7280;
+  margin-bottom:28px;
+}
+
+/* ===== INPUTS ===== */
+.input-group{
+  margin-bottom:22px;
+}
+
+.input-group input{
+  width:100%;
+  padding:14px 15px;
+  border-radius:10px;
+  border:1px solid #c8e6c9;
+  outline:none;
+  background:#f9fff9;
+  transition:.3s;
+}
+
+.input-group input:focus{
+  border-color:#43a047;
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(76,175,80,.18);
+  transform:scale(1.01);
+}
+
+/* ===== BUTTON ===== */
+.btn{
+  width:100%;
+  padding:14px;
+  border:none;
+  border-radius:10px;
+  background:linear-gradient(135deg,#2e7d32,#66bb6a);
+  color:#fff;
+  font-size:16px;
+  font-weight:600;
+  cursor:pointer;
+  transition:.3s;
+  box-shadow:0 8px 20px rgba(46,125,50,.3);
+}
+
+.btn:hover{
+  transform:translateY(-2px);
+  background:linear-gradient(135deg,#1b5e20,#43a047);
+}
+
+/* ===== LINKS ===== */
+.extra-links{
+  margin-top:18px;
+  text-align:right;
+}
+
+.extra-links a{
+  color:#2e7d32;
+  text-decoration:none;
+  font-size:14px;
+}
+
+.extra-links a:hover{
+  color:#1b5e20;
+}
+
+/* ===== ERROR ===== */
+.error{
+  color:#c62828;
+  margin-top:12px;
+  text-align:center;
+  font-weight:500;
+}
+
+/* ===== MOBILE ===== */
+@media(max-width:900px){
+
+  .login-wrapper{
+    flex-direction:column;
+  }
+
+  .login-left{
+    display:none;
+  }
+
+  .login-right{
+    width:100%;
+    min-height:100vh;
+    padding:25px;
+  }
+
+  .login-form{
+    padding:35px 20px;
+  }
+}

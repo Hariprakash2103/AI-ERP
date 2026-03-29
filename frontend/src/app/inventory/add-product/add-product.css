@@ -1,0 +1,194 @@
+/* Global Reset */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Poppins', sans-serif;
+}
+
+/* Wrapper */
+.add-product-wrapper {
+  max-width: 1100px;
+  margin: 30px auto;
+  padding: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 25px;
+  justify-content: center;
+}
+
+/* Card Base */
+.form-card,
+.barcode-card {
+  flex: 1;
+  min-width: 280px;
+  background: #ffffff;
+  padding: 25px 20px;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s ease;
+}
+
+/* Hover Effect */
+.form-card:hover,
+.barcode-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08);
+}
+
+/* Headings */
+.form-card h2 {
+  margin-bottom: 20px;
+  color: #222;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.barcode-card h3 {
+  margin-bottom: 15px;
+  color: #222;
+  font-weight: 600;
+}
+
+/* Form Group */
+.form-group {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Labels */
+.form-group label {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 6px;
+  color: #666;
+}
+
+/* Inputs */
+.form-group input,
+.form-group select {
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.25s ease;
+  background: #fafafa;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: #2575fc;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(37, 117, 252, 0.15);
+}
+
+/* Buttons */
+.btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  margin-top: 10px;
+}
+
+/* Primary Button */
+.btn.primary {
+  background: linear-gradient(135deg, #6a11cb, #2575fc);
+  color: #fff;
+}
+
+.btn.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(106, 17, 203, 0.25);
+}
+
+/* Secondary Button */
+.btn.secondary {
+  background: #f5f5f5;
+  color: #333;
+  border: 1px solid #ddd;
+}
+
+.btn.secondary:hover {
+  background: #e8e8e8;
+}
+
+/* Back Button */
+.btn.back {
+  width: auto;
+  background-color: #22c55e;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-top: 15px;
+  display: inline-block;
+}
+
+.btn.back:hover {
+  background-color: #16a34a;
+  transform: translateY(-1px);
+}
+
+/* Barcode Section */
+.barcode-card {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.barcode-container {
+  display: inline-block;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fafafa;
+  border: 1px dashed #ccc;
+  margin-bottom: 10px;
+}
+
+.barcode-label {
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 6px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .add-product-wrapper {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .form-card,
+  .barcode-card {
+    padding: 20px 15px;
+  }
+
+  .btn {
+    font-size: 13px;
+    padding: 11px;
+  }
+}
+
+/* Extra Small Devices */
+@media (max-width: 480px) {
+  .form-card h2 {
+    font-size: 18px;
+  }
+
+  .barcode-card h3 {
+    font-size: 16px;
+  }
+
+  .form-group input,
+  .form-group select {
+    font-size: 13px;
+    padding: 10px;
+  }
+}

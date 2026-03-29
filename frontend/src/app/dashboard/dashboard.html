@@ -1,0 +1,65 @@
+<div class="dashboard-wrapper">
+   <div class="header">
+    <h2>Dashboard</h2>
+    <div class="header-buttons">
+      <!-- <button [routerLink]="['/challans']" class="btn secondary">Challans List</button>
+      <button [routerLink]="['/quotations']" class="btn secondary">Quotations List</button> -->
+      <button [routerLink]="['/supplier-list']" class="btn secondary">Suppliers List</button>
+      <button [routerLink]="['/wasted-items']" class="btn secondary">Wasted Items</button>
+      <!-- <button [routerLink]="['/used-items']" class="btn secondary">Used Items</button> -->
+      <button [routerLink]="['/products']" class="btn secondary">Products</button>
+      <button [routerLink]="['/invoices']" class="btn secondary">Invoices</button>
+      <button [routerLink]="['/purchases']" class="btn secondary">Purchases</button>
+    </div>
+  </div>
+  <h1 class="title">📊 Profit Dashboard</h1>
+
+  <!-- Loading -->
+  <div *ngIf="loading" class="loading">
+    Loading profit data...
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="error" class="error">
+    {{ error }}
+  </div>
+
+  <!-- Cards -->
+  <div class="cards" *ngIf="!loading && !error">
+
+    <div class="card sales">
+      <h3>Total Sales</h3>
+      <p>{{ totalSales | currency:'INR' }}</p>
+    </div>
+
+    <div class="card purchase">
+      <h3>Total Purchase</h3>
+      <p>{{ totalPurchase | currency:'INR' }}</p>
+    </div>
+
+    <div class="card profit" [ngClass]="{ 'loss': profit < 0 }">
+      <h3>Net Profit</h3>
+      <p>{{ profit | currency:'INR' }}</p>
+    </div>
+
+  </div>
+
+  <!-- Summary -->
+  <div class="summary-box" *ngIf="!loading && !error">
+
+    <h2>Business Summary</h2>
+
+    <p>
+      Your business is currently running at
+      <span [ngClass]="{ 'profit-text': profit >= 0, 'loss-text': profit < 0 }">
+        {{ profit >= 0 ? 'PROFIT' : 'LOSS' }}
+      </span>
+    </p>
+
+    <h3 class="final">
+      Final Profit: {{ profit | currency:'INR' }}
+    </h3>
+
+  </div>
+
+</div>

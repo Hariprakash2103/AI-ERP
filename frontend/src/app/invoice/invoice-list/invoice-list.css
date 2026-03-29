@@ -1,0 +1,936 @@
+/* 🌟 THEME */
+:root {
+  --primary: #4f46e5;
+  --primary-dark: #4338ca;
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --border: #e5e7eb;
+  --text: #0f172a;
+  --subtext: #64748b;
+
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --danger: #dc2626;
+
+  --radius: 10px;
+  --shadow: 0 4px 14px rgba(0,0,0,0.06);
+}
+
+/* 🌟 GLOBAL */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Poppins', sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* 🔹 LAYOUT */
+.dashboard-wrapper {
+  max-width: 1400px;
+  margin: auto;
+  padding: 20px;
+}
+
+/* 🔹 HEADER */
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.dashboard-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+/* 🔹 ACTION BUTTON GROUP */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 🔹 BUTTONS */
+.btn {
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  transition: 0.2s;
+}
+
+.btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn.primary:hover {
+  background: var(--primary-dark);
+}
+
+.btn.secondary {
+  background: #fff;
+  border: 1px solid var(--border);
+}
+
+.btn.success {
+  background: var(--success);
+  color: #fff;
+}
+
+.btn.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn.small {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+
+/* 🔹 SUMMARY */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.summary p {
+  background: var(--card);
+  padding: 14px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.summary strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--primary);
+}
+
+/* 🔹 FILTERS */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--card);
+  padding: 12px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.filters input,
+.filters select {
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* 🔹 TABLE */
+.table-container {
+  margin-top: 20px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 12px;
+  font-size: 13px;
+}
+
+thead {
+  background: #f1f5f9;
+}
+
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+tbody tr:hover {
+  background: #f9fafb;
+}
+
+/* 🔹 STATUS */
+.status-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+}
+
+.status-badge.paid {
+  background: rgba(22,163,74,0.1);
+  color: var(--success);
+}
+
+.status-badge.pending {
+  background: rgba(245,158,11,0.2);
+  color: var(--warning);
+}
+
+.status-badge.overdue {
+  background: rgba(220,38,38,0.1);
+  color: var(--danger);
+}
+
+/* 🔹 PRODUCTS TABLE */
+.products-table {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.products-table th,
+.products-table td {
+  padding: 6px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+}
+
+/* 🔹 PAGINATION */
+pagination-controls {
+  display: flex;
+  justify-content: center;
+  padding: 15px;
+}
+
+pagination-controls ::ng-deep .ngx-pagination a {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+pagination-controls ::ng-deep .current {
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
+/* 🔥 MODAL */
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  padding: 20px;
+  width: 90%;
+  max-width: 400px;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+  z-index: 1000;
+}
+
+.modal h3 {
+  margin-bottom: 10px;
+}
+
+.modal input {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.modal button {
+  margin-right: 10px;
+  margin-top: 10px;
+}
+
+/* 🔥 MOBILE RESPONSIVE */
+@media (max-width: 768px) {
+
+  .dashboard-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  /* TABLE → CARD */
+  table, thead, tbody, th, td, tr {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tbody tr {
+    background: #fff;
+    margin-bottom: 12px;
+    padding: 10px;
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+  }
+
+  td {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+  }
+
+  td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--subtext);
+  }
+
+  /* ACTION BUTTONS STACK */
+  td:last-child {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .btn {
+    width: 100%;
+  }
+}
+
+/* 🔹 SCROLLBAR */
+::-webkit-scrollbar {
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5f5;
+}
+/* 🌟 GLOBAL ANIMATION SETTINGS */
+* {
+  transition: all 0.25s ease;
+}
+
+/* 🔹 FADE-IN PAGE LOAD */
+.dashboard-wrapper {
+  animation: fadeIn 0.6s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 🔹 HEADER TITLE ANIMATION */
+.dashboard-header h1 {
+  animation: slideInLeft 0.6s ease;
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* 🔹 BUTTON HOVER EFFECT */
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+
+/* 🔥 Ripple Effect */
+.btn::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  background: rgba(255,255,255,0.4);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+}
+
+.btn:active::after {
+  width: 200%;
+  height: 200%;
+  opacity: 1;
+  transition: 0.4s;
+}
+
+/* 🔹 SUMMARY CARD HOVER */
+.summary p {
+  transition: all 0.3s ease;
+}
+
+.summary p:hover {
+  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+}
+
+/* 🔹 FILTER INPUT FOCUS */
+.filters input:focus,
+.filters select:focus {
+  transform: scale(1.03);
+  border-color: var(--primary);
+}
+
+/* 🔹 TABLE ROW HOVER */
+tbody tr {
+  transition: all 0.2s ease;
+}
+
+tbody tr:hover {
+  transform: scale(1.01);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+/* 🔹 ROW APPEAR ANIMATION */
+tbody tr {
+  animation: fadeRow 0.4s ease;
+}
+
+@keyframes fadeRow {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 🔹 STATUS BADGE PULSE */
+.status-badge {
+  animation: badgeFade 0.5s ease;
+}
+
+@keyframes badgeFade {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 🔹 PRODUCTS TABLE SLIDE */
+.products-table {
+  animation: slideDown 0.4s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 🔥 MODAL ANIMATION */
+.modal {
+  animation: modalPop 0.35s ease;
+}
+
+@keyframes modalPop {
+  from {
+    transform: translate(-50%, -60%) scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+/* 🔹 BUTTON CLICK FEEDBACK */
+.btn:active {
+  transform: scale(0.95);
+}
+
+/* 🔹 PAGINATION HOVER */
+pagination-controls ::ng-deep a:hover {
+  transform: translateY(-2px);
+}
+
+/* 🔹 MOBILE SMOOTHNESS */
+@media (max-width: 768px) {
+
+  tbody tr {
+    animation: mobileFade 0.5s ease;
+  }
+
+  @keyframes mobileFade {
+    from {
+      opacity: 0;
+      transform: translateY(15px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+}
+
+
+/* =========================
+   🎯 DESIGN SYSTEM UPGRADE
+========================= */
+
+/* Better typography scale */
+h1, h2, h3 {
+  letter-spacing: -0.3px;
+}
+
+th {
+  font-weight: 600;
+  color: #334155;
+}
+
+td {
+  color: #475569;
+}
+
+/* =========================
+   🧊 GLASS + DEPTH EFFECT
+========================= */
+.table-container,
+.summary p,
+.filters,
+.modal {
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(0,0,0,0.04);
+}
+
+/* =========================
+   ✨ HEADER ENHANCEMENT
+========================= */
+.dashboard-header h1 {
+  position: relative;
+}
+
+.dashboard-header h1::after {
+  content: "";
+  width: 60px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), #22c55e);
+  position: absolute;
+  bottom: -6px;
+  left: 0;
+  border-radius: 10px;
+}
+
+/* =========================
+   🎯 BUTTON SYSTEM (PRO)
+========================= */
+.btn {
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+/* subtle glow */
+.btn.primary {
+  box-shadow: 0 4px 12px rgba(79,70,229,0.25);
+}
+
+.btn.success {
+  box-shadow: 0 4px 12px rgba(22,163,74,0.25);
+}
+
+.btn.danger {
+  box-shadow: 0 4px 12px rgba(220,38,38,0.25);
+}
+
+/* =========================
+   🧠 SMART INPUT UX
+========================= */
+input,
+select {
+  background: #fff;
+  transition: all 0.25s ease;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.15);
+}
+
+/* =========================
+   📊 TABLE – ENTERPRISE LOOK
+========================= */
+
+/* sticky header */
+thead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* gradient header */
+thead th {
+  background: linear-gradient(90deg, #eef2ff, #f8fafc);
+}
+
+/* zebra rows */
+tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+/* hover elevation */
+tbody tr:hover {
+  background: #f1f5ff;
+  transform: translateY(-1px);
+}
+
+/* better spacing */
+td, th {
+  padding: 14px 12px;
+}
+
+/* =========================
+   🎯 IMPORTANT DATA HIGHLIGHT
+========================= */
+
+/* Quantity */
+td:nth-child(3) {
+  font-weight: 600;
+}
+
+/* Value column */
+td:nth-child(6) {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+/* =========================
+   🚨 LOW STOCK – PRO ALERT
+========================= */
+.low-stock {
+  background: rgba(220,38,38,0.05);
+  border-left: 4px solid var(--danger);
+  position: relative;
+}
+
+.low-stock::after {
+  content: "⚠ Low";
+  position: absolute;
+  right: 10px;
+  font-size: 10px;
+  color: var(--danger);
+}
+
+/* =========================
+   🎛 FILTER CHIPS (MODERN)
+========================= */
+.filters label {
+  border: 1px solid transparent;
+  transition: 0.2s;
+}
+
+.filters label:hover {
+  background: #eef2ff;
+}
+
+.filters label:has(input:checked) {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* =========================
+   📦 PAGINATION PRO
+========================= */
+pagination-controls ::ng-deep .ngx-pagination {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+pagination-controls ::ng-deep .ngx-pagination li {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+pagination-controls ::ng-deep a {
+  padding: 6px 10px;
+}
+
+/* =========================
+   🔥 MODAL (PREMIUM LOOK)
+========================= */
+.modal {
+  border: 1px solid rgba(0,0,0,0.05);
+}
+
+.modal h3 {
+  font-weight: 600;
+}
+
+/* =========================
+   ⚡ MICRO INTERACTIONS
+========================= */
+
+/* clickable rows feel */
+tbody tr {
+  cursor: pointer;
+}
+
+/* subtle text highlight on hover */
+tbody tr:hover td:first-child {
+  color: var(--primary);
+}
+
+/* =========================
+   📱 MOBILE – ADVANCED UX
+========================= */
+@media (max-width: 768px) {
+
+  /* better spacing */
+  .dashboard-wrapper {
+    padding: 12px;
+  }
+
+  /* buttons full width */
+  .btn {
+    width: 100%;
+  }
+
+  /* cards look better */
+  tbody tr {
+    border-left: 4px solid var(--primary);
+  }
+
+  /* improve readability */
+  td {
+    font-size: 13px;
+  }
+
+  /* scroll hint */
+  .table-container::after {
+    content: "← swipe →";
+    position: absolute;
+    right: 10px;
+    top: 5px;
+    font-size: 10px;
+    color: #999;
+  }
+}
+
+/* =========================
+   🧠 ACCESSIBILITY
+========================= */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* =========================
+   🎨 SMOOTH SCROLL
+========================= */
+html {
+  scroll-behavior: smooth;
+}
+
+/* =========================
+   📊 MAKE TABLE FULL WIDTH
+========================= */
+.dashboard-wrapper {
+  max-width: 100%;
+}
+
+/* =========================
+   📊 BIGGER TABLE LOOK
+========================= */
+table {
+  width: 100%;
+  min-width: 1000px; /* forces proper spacing */
+  font-size: 15px;   /* increase readability */
+}
+
+/* Bigger cells */
+th, td {
+  padding: 16px 18px;
+}
+
+/* Header bigger */
+th {
+  font-size: 14px;
+}
+
+/* =========================
+   📊 CONTAINER EXPANSION
+========================= */
+.table-container {
+  width: 100%;
+  padding: 5px;
+}
+
+/* =========================
+   📊 BETTER COLUMN SPACING
+========================= */
+td:nth-child(1) { min-width: 180px; } /* Name */
+td:nth-child(2) { min-width: 140px; } /* Category */
+td:nth-child(3),
+td:nth-child(4),
+td:nth-child(5) { min-width: 100px; }
+td:nth-child(6) { min-width: 140px; }
+td:nth-child(7) { min-width: 140px; }
+
+/* =========================
+   📊 HOVER EXPANSION EFFECT
+========================= */
+tbody tr:hover {
+  transform: scale(1.01);
+}
+
+/* =========================
+   📱 MOBILE FIX
+========================= */
+@media (max-width: 768px) {
+  table {
+    min-width: 700px; /* allow scroll instead of shrink */
+    font-size: 13px;
+  }
+
+  th, td {
+    padding: 10px;
+  }
+}
+/* =========================
+   📱 MOBILE-FRIENDLY TABLE – CARD STYLE
+========================= */
+@media (max-width: 768px) {
+
+  /* Hide table headers */
+  table, thead, tbody, th, td, tr {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  /* Card style for each row */
+  tbody tr {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: all 0.25s ease;
+    cursor: default;
+    border-left: 4px solid var(--primary);
+  }
+
+  tbody tr:hover {
+    transform: scale(1.01);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+  }
+
+  /* Display each cell as a label + value */
+  td {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 13px;
+  }
+
+  td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--subtext);
+    flex: 1;
+  }
+
+  /* Last column (actions) stack vertically */
+  td:last-child {
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  /* Optional extra details inside row */
+  .extra-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--subtext);
+  }
+
+  /* Low-stock badge positioning */
+  .low-stock::after {
+    right: 10px;
+    top: 8px;
+  }
+
+  /* Make buttons touch-friendly */
+  .btn {
+    width: 100%;
+    font-size: 14px;
+    padding: 12px;
+  }
+
+  /* Summary cards stack */
+  .summary {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  /* Filters stack */
+  .filters {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .filters input,
+  .filters select {
+    width: 100%;
+    font-size: 14px;
+    padding: 10px;
+  }
+
+  /* Modals mobile-friendly */
+  .modal {
+    width: 95%;
+    max-width: 380px;
+    padding: 18px;
+  }
+
+  .modal button {
+    width: 100%;
+    padding: 12px;
+  }
+}

@@ -1,0 +1,227 @@
+<div class="dashboard-wrapper">
+
+  <!-- ================= HEADER ================= -->
+  <div class="dashboard-header">
+    <h1>Purchase List</h1>
+
+    <div class="actions">
+      <!-- <button [routerLink]="['/challans']" class="btn secondary">Challans List</button>
+      <button [routerLink]="['/quotations']" class="btn secondary">Quotations List</button> -->
+      <button [routerLink]="['/supplier-list']" class="btn secondary">Suppliers List</button>
+      <button [routerLink]="['/wasted-items']" class="btn secondary">Wasted Items</button>
+      <!-- <button [routerLink]="['/used-items']" class="btn secondary">Used Items</button> -->
+      <button [routerLink]="['/products']" class="btn secondary">Products</button>
+      <button [routerLink]="['/invoices']" class="btn secondary">Invoices</button>
+      <button (click)="addPurchase()" class="btn primary">Add Purchase</button>
+    </div>
+  </div>
+
+  <!-- ================= SUMMARY ================= -->
+  <div class="summary">
+    <span>Total Purchases: {{ filteredPurchases.length }}</span>
+    <span>Total Amount: {{ totalAmount | currency:'INR' }}</span>
+  </div>
+
+  <!-- ================= FILTER BAR ================= -->
+  <div class="filter-bar">
+
+    <input
+      type="text"
+      placeholder="🔍 Search supplier or product"
+      [(ngModel)]="searchText"
+      (input)="applyFilters()" />
+
+    <!-- DATE FILTER -->
+    <div class="date-filter">
+      <label>Filter by:</label>
+
+      <select [(ngModel)]="selectedRange" (change)="applyFilters()">
+        <option *ngFor="let option of dateOptions" [value]="option.value">
+          {{ option.label }}
+        </option>
+      </select>
+
+      <div *ngIf="selectedRange==='custom'" class="custom-range">
+        <input type="date" [(ngModel)]="customStart" (change)="applyFilters()">
+        <span>to</span>
+        <input type="date" [(ngModel)]="customEnd" (change)="applyFilters()">
+      </div>
+    </div>
+
+    <select [(ngModel)]="sortBy" (change)="applyFilters()">
+      <option value="">Sort By</option>
+      <option value="dateAsc">Purchase Date ↑</option>
+      <option value="dateDesc">Purchase Date ↓</option>
+      <option value="valueAsc">Total Value ↑</option>
+      <option value="valueDesc">Total Value ↓</option>
+    </select>
+
+  </div>
+
+  <!-- ================= PAGINATION SETTINGS ================= -->
+  <div class="pagination-settings">
+    <label>Items per page:</label>
+
+    <select [(ngModel)]="itemsPerPage">
+      <option *ngFor="let size of pageSizes" [value]="size">
+        {{ size }}
+      </option>
+    </select>
+  </div>
+
+  <!-- ================= TABLE ================= -->
+  <div class="table-container">
+
+    <table>
+
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Supplier</th>
+          <th>Total Value</th>
+          <th>Status</th>
+          <th>Products</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+      <ng-container
+        *ngFor="let p of filteredPurchases | paginate:{itemsPerPage:itemsPerPage,currentPage:page}">
+
+      <!-- ================= PURCHASE ROW ================= -->
+      <tr>
+
+        <!-- ===== EDIT MODE ===== -->
+        <ng-container *ngIf="editingId === p._id; else viewRow">
+
+          <td>
+            <input type="date" [(ngModel)]="p.invoiceDate">
+          </td>
+
+          <td>{{ p.supplierId?.name }}</td>
+
+          <td>{{ p.totalValue | currency:'INR' }}</td>
+
+          <!-- STATUS SELECT -->
+          <td>
+            <select [(ngModel)]="p.paymentStatus" class="status-select">
+              <option value="Pending">Pending</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+            </select>
+          </td>
+
+          <!-- EXPAND BUTTON -->
+          <td>
+            <button class="btn secondary"
+                    (click)="toggleExpand(p._id)">
+              {{ expandedId===p._id ? 'Hide' : 'Show' }}
+            </button>
+          </td>
+
+          <td>
+            <button (click)="saveEdit(p)" class="btn primary">Save</button>
+            <button (click)="cancelEdit()" class="btn secondary">Cancel</button>
+          </td>
+
+        </ng-container>
+
+        <!-- ===== VIEW MODE ===== -->
+        <ng-template #viewRow>
+
+          <td>{{ p.invoiceDate | date:'mediumDate' }}</td>
+
+          <td>{{ p.supplierId?.name }}</td>
+
+          <td>{{ p.totalValue | currency:'INR' }}</td>
+
+          <td>
+            <span class="status"
+              [class.paid]="p.paymentStatus==='Paid'"
+              [class.partial]="p.paymentStatus==='Partial'"
+              [class.pending]="!p.paymentStatus || p.paymentStatus==='Pending'">
+              {{ p.paymentStatus || 'Pending' }}
+            </span>
+          </td>
+
+          <td>
+            <button class="btn secondary"
+                    (click)="toggleExpand(p._id)">
+              {{ expandedId===p._id ? 'Hide' : 'Show' }}
+            </button>
+          </td>
+
+          <td>
+            <button (click)="startEdit(p._id)" class="btn secondary">Edit</button>
+            <button (click)="deletePurchase(p._id)" class="btn danger">Delete</button>
+          </td>
+
+        </ng-template>
+
+      </tr>
+
+      <!-- ================= EXPANDED PRODUCT TABLE ================= -->
+      <tr *ngIf="expandedId === p._id" class="expand-row">
+
+        <td colspan="6">
+
+          <table class="product-table">
+
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Rate</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <tr *ngFor="let prod of p.products">
+
+                <td>{{ prod.productId?.itemName }}</td>
+
+                <td *ngIf="editingId===p._id">
+                  <input type="number" [(ngModel)]="prod.qty">
+                </td>
+                <td *ngIf="editingId!==p._id">
+                  {{ prod.qty }}
+                </td>
+
+                <td *ngIf="editingId===p._id">
+                  <input type="number" [(ngModel)]="prod.purchasePrice">
+                </td>
+                <td *ngIf="editingId!==p._id">
+                  {{ prod.purchasePrice | currency:'INR' }}
+                </td>
+
+                <td>
+                  {{ prod.qty * prod.purchasePrice | currency:'INR' }}
+                </td>
+
+              </tr>
+
+            </tbody>
+
+          </table>
+
+        </td>
+
+      </tr>
+
+      </ng-container>
+
+      </tbody>
+
+    </table>
+
+    <!-- PAGINATION -->
+    <pagination-controls
+      (pageChange)="page=$event">
+    </pagination-controls>
+
+  </div>
+</div>
