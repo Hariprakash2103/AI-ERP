@@ -13,7 +13,7 @@ RUN npm install --legacy-peer-deps
 COPY frontend .
 
 # Build Angular
-RUN npm run build -- --configuration=production
+RUN npx ng build --configuration=production
 
 # ---------- Production ----------
 FROM node:22-slim
