@@ -1,44 +1,49 @@
-FROM node:18-slim AS builder
+# ---------- Build Angular ----------
+FROM node:22-slim AS builder
 
-WORKDIR /app
+WORKDIR /app/frontend
 
-# Install frontend deps
-COPY frontend/package*.json ./frontend/
-RUN cd frontend && npm install
+# Copy package files
+COPY frontend/package*.json ./
 
-# Copy frontend source
-COPY frontend ./frontend
+# Install dependencies
+RUN npm install --legacy-peer-deps
 
-# Build Angular app
-RUN cd frontend && chmod +x ./node_modules/.bin/ng && ./node_modules/.bin/ng build --configuration=production
+# Copy source
+COPY frontend .
 
-# ---------- Production image ----------
-FROM node:18-slim
+# Build Angular
+RUN npm run build -- --configuration=production
 
-# Install Chromium + fonts
+# ---------- Production ----------
+FROM node:22-slim
+
+# Install Chromium and fonts
 RUN apt-get update && apt-get install -y \
-  chromium \
-  chromium-sandbox \
-  fonts-noto \
-  fonts-noto-cjk \
-  fonts-noto-color-emoji \
-  fonts-freefont-ttf \
-  && rm -rf /var/lib/apt/lists/*
+    chromium \
+    chromium-sandbox \
+    fonts-noto \
+    fonts-noto-cjk \
+    fonts-noto-color-emoji \
+    fonts-freefont-ttf \
+ && rm -rf /var/lib/apt/lists/*
 
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 WORKDIR /app
 
-# Install backend deps
+# Backend dependencies
 COPY backend/package*.json ./backend/
-RUN cd backend && npm install --omit=dev
+WORKDIR /app/backend
+RUN npm install --omit=dev
 
-# Copy backend source
-COPY backend ./backend
+# Backend source
+COPY backend .
 
-# Copy built frontend from builder
+# Frontend build
+WORKDIR /app
 COPY --from=builder /app/frontend/dist ./frontend/dist
 
 EXPOSE 10000
 
-CMD ["node", "backend/server.js"]  
+CMD ["node", "backend/server.js"]
