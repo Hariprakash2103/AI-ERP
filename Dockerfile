@@ -1,3 +1,18 @@
+FROM node:18-slim AS builder
+
+WORKDIR /app
+
+# Install frontend deps
+COPY frontend/package*.json ./frontend/
+RUN cd frontend && npm install
+
+# Copy frontend source
+COPY frontend ./frontend
+
+# Build Angular app
+RUN cd frontend && chmod +x ./node_modules/.bin/ng && ./node_modules/.bin/ng build --configuration=production
+
+# ---------- Production image ----------
 FROM node:18-slim
 
 # Install Chromium + fonts
@@ -14,17 +29,16 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 WORKDIR /app
 
-# Copy backend package.json
+# Install backend deps
 COPY backend/package*.json ./backend/
-
-# Install backend dependencies
 RUN cd backend && npm install --omit=dev
 
-# Copy full project
-COPY . .
+# Copy backend source
+COPY backend ./backend
 
-# Expose port
+# Copy built frontend from builder
+COPY --from=builder /app/frontend/dist ./frontend/dist
+
 EXPOSE 10000
 
-# Start backend
-CMD ["node", "backend/server.js"]
+CMD ["node", "backend/server.js"]  

@@ -16,7 +16,7 @@ import { NgxBarcode6Module } from 'ngx-barcode6';
 export class AddProductComponent {
 
   // ✅ Added GST default
-  product: any = {};
+  product: any = { rate: 0, qty: 0 };
 
   savedProduct: any = null;
   categories = ['Seed', 'Fertilizer', 'Pesticide'];

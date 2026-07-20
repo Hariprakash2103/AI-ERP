@@ -1,15 +1,10 @@
-<div class="used-products-container">
-  <div class="header">
-    <h2>📦 Used Products</h2>
-        <div class="header-buttons">
-      <button [routerLink]="['/challans']" class="btn secondary">Challans List</button>
-      <button [routerLink]="['/quotations']" class="btn secondary">Quotations List</button>
-      <button [routerLink]="['/supplier-list']" class="btn secondary">Suppliers List</button>
-      <button [routerLink]="['/products']" class="btn secondary">Products</button>
-      <button [routerLink]="['/wasted-items']" class="btn secondary">Wasted Items</button>
-      <button [routerLink]="['/invoices']" class="btn secondary">Invoices</button>
-      <button [routerLink]="['/purchases']" class="btn secondary">Purchases</button>
-      <button class="btn primary" (click)="addUsedProduct()">+ Add Used Product</button>
+<div class="page-wrapper">
+  <div class="page-header">
+    <h1 class="page-title">📦 Used Products</h1>
+    <div class="page-controls">
+      <button class="btn primary" (click)="addUsedProduct()">
+        <span class="material-icons">add</span> Add Used Product
+      </button>
     </div>
   </div>
 

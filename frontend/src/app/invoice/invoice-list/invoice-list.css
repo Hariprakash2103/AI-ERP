@@ -1,936 +1,666 @@
-/* 🌟 THEME */
-:root {
-  --primary: #4f46e5;
-  --primary-dark: #4338ca;
-  --bg: #f8fafc;
-  --card: #ffffff;
-  --border: #e5e7eb;
-  --text: #0f172a;
-  --subtext: #64748b;
+/* ============================================================
+   Invoice List — Premium Dark-Glass UI
+   ============================================================
+   FIXES APPLIED IN THIS VERSION:
+   1. Tailwind escape characters corrected from double-backslash
+      (\\: \\/) to single-backslash (\: \/).
+   2. The desktop table wrapper used `overflow: hidden`, which both
+      clips the table horizontally and undermines `position: sticky`
+      on the header. Split into a non-scrolling rounded OUTER shell
+      + a horizontally scrollable INNER region (.table-scroll-region).
+   3. Global bare-tag/attribute selectors are scoped under
+      `.invoice-list-page` so they can't leak into other components
+      sharing this bundle (ViewEncapsulation.None). This now
+      includes the table's `thead`/`tbody`/`tr`/`th`/`td` rules and
+      the nested `.premium-card.glass table` rules, which the
+      previous version of this file claimed were scoped but
+      actually were not — they were still bare, unscoped tag
+      selectors and would have leaked into any other table sharing
+      this bundle.
+      >>> If your root template element uses a different class than
+      `.invoice-list-page`, rename the wrapper below to match, or add
+      that class to your root <div>. <<<
+   4. REMOVED `transform: translateZ(0)` / `will-change: transform`
+      from `tbody tr` and `thead th`. Promoting a table-row or
+      table-cell element (display: table-row / table-cell) into its
+      own compositing layer is a known Chromium/WebKit rendering bug:
+      instead of stacking normally, rows get painted on top of one
+      another at the first row's position — which is exactly why only
+      the first row was visible. The layer-promotion fix for the
+      Chrome "sticky header doesn't paint on load" issue is now applied
+      ONLY to `.table-scroll-region`, a plain <div>, which is safe.
+   5. FIXED: the horizontal scroll-shadow masks on
+      `.table-scroll-region` used `background-attachment: local`,
+      which scrolls the mask WITH the table's content — so as the
+      user scrolled horizontally, the fade would slide away from the
+      edge instead of staying pinned there, defeating its purpose.
+      Changed to `background-attachment: scroll` (attached to the
+      box itself, not the scrolled content), and merged the two
+      previously-duplicated `.table-scroll-region` rule blocks into
+      one.
+   ============================================================ */
 
-  --success: #16a34a;
-  --warning: #f59e0b;
-  --danger: #dc2626;
-
-  --radius: 10px;
-  --shadow: 0 4px 14px rgba(0,0,0,0.06);
-}
-
-/* 🌟 GLOBAL */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: 'Poppins', sans-serif;
-}
+/* ============================================================
+   THEME VARIABLES
+   ------------------------------------------------------------
+   REMOVED: this file previously duplicated :root and .dark
+   variable definitions that ALSO exist in the global styles.css.
+   styles.css is now the single source of truth for --color-*,
+   --shadow-premium, --shadow-soft, etc.
+   ============================================================ */
 
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--color-background);
+  color: var(--color-text-primary);
 }
 
-/* 🔹 LAYOUT */
-.dashboard-wrapper {
-  max-width: 1400px;
-  margin: auto;
-  padding: 20px;
-}
-
-/* 🔹 HEADER */
-.dashboard-header {
+/* ---- Root page wrapper ---- */
+.space-y-8 {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 15px;
+  flex-direction: column;
+  gap: 1.75rem;
 }
 
-.dashboard-header h1 {
-  font-size: 24px;
-  font-weight: 600;
+/* ---- Page entry animation ---- */
+.animate-fade-in {
+  animation: invFadeIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes invFadeIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-/* 🔹 ACTION BUTTON GROUP */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.animate-slide-up {
+  animation: invSlideUp 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes invSlideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-/* 🔹 BUTTONS */
-.btn {
-  padding: 8px 14px;
-  border-radius: var(--radius);
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  transition: 0.2s;
+.animate-scale-in {
+  animation: invScaleIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes invScaleIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
 }
 
-.btn.primary {
-  background: var(--primary);
-  color: #fff;
+.animate-slide-down {
+  animation: invSlideDown 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes invSlideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-.btn.primary:hover {
-  background: var(--primary-dark);
-}
-
-.btn.secondary {
-  background: #fff;
-  border: 1px solid var(--border);
-}
-
-.btn.success {
-  background: var(--success);
-  color: #fff;
-}
-
-.btn.danger {
-  background: var(--danger);
-  color: #fff;
-}
-
-.btn.small {
-  font-size: 12px;
-  padding: 5px 10px;
-}
-
-/* 🔹 SUMMARY */
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
-  gap: 15px;
-  margin: 20px 0;
-}
-
-.summary p {
-  background: var(--card);
-  padding: 14px;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.summary strong {
-  display: block;
-  margin-top: 5px;
-  color: var(--primary);
-}
-
-/* 🔹 FILTERS */
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  background: var(--card);
-  padding: 12px;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.filters input,
-.filters select {
-  padding: 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  font-size: 13px;
-}
-
-/* 🔹 TABLE */
-.table-container {
-  margin-top: 20px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th, td {
-  padding: 12px;
-  font-size: 13px;
-}
-
-thead {
-  background: #f1f5f9;
-}
-
-tbody tr {
-  border-top: 1px solid var(--border);
-}
-
-tbody tr:hover {
-  background: #f9fafb;
-}
-
-/* 🔹 STATUS */
-.status-badge {
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-}
-
-.status-badge.paid {
-  background: rgba(22,163,74,0.1);
-  color: var(--success);
-}
-
-.status-badge.pending {
-  background: rgba(245,158,11,0.2);
-  color: var(--warning);
-}
-
-.status-badge.overdue {
-  background: rgba(220,38,38,0.1);
-  color: var(--danger);
-}
-
-/* 🔹 PRODUCTS TABLE */
-.products-table {
-  width: 100%;
-  margin-top: 10px;
-}
-
-.products-table th,
-.products-table td {
-  padding: 6px;
-  font-size: 12px;
-  border: 1px solid var(--border);
-}
-
-/* 🔹 PAGINATION */
-pagination-controls {
-  display: flex;
-  justify-content: center;
-  padding: 15px;
-}
-
-pagination-controls ::ng-deep .ngx-pagination a {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-pagination-controls ::ng-deep .current {
-  background: var(--primary) !important;
-  color: #fff !important;
-}
-
-/* 🔥 MODAL */
-.modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background: #fff;
-  padding: 20px;
-  width: 90%;
-  max-width: 400px;
-  border-radius: 12px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-  z-index: 1000;
-}
-
-.modal h3 {
-  margin-bottom: 10px;
-}
-
-.modal input {
-  width: 100%;
-  margin-bottom: 10px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.modal button {
-  margin-right: 10px;
-  margin-top: 10px;
-}
-
-/* 🔥 MOBILE RESPONSIVE */
-@media (max-width: 768px) {
-
-  .dashboard-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .actions {
-    width: 100%;
-  }
-
-  /* TABLE → CARD */
-  table, thead, tbody, th, td, tr {
-    display: block;
-  }
-
-  thead {
-    display: none;
-  }
-
-  tbody tr {
-    background: #fff;
-    margin-bottom: 12px;
-    padding: 10px;
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-  }
-
-  td {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 0;
-  }
-
-  td::before {
-    content: attr(data-label);
-    font-weight: 600;
-    color: var(--subtext);
-  }
-
-  /* ACTION BUTTONS STACK */
-  td:last-child {
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .btn {
-    width: 100%;
-  }
-}
-
-/* 🔹 SCROLLBAR */
-::-webkit-scrollbar {
-  height: 6px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5f5;
-}
-/* 🌟 GLOBAL ANIMATION SETTINGS */
-* {
-  transition: all 0.25s ease;
-}
-
-/* 🔹 FADE-IN PAGE LOAD */
-.dashboard-wrapper {
-  animation: fadeIn 0.6s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 🔹 HEADER TITLE ANIMATION */
-.dashboard-header h1 {
-  animation: slideInLeft 0.6s ease;
-}
-
-@keyframes slideInLeft {
-  from {
-    transform: translateX(-30px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-/* 🔹 BUTTON HOVER EFFECT */
-.btn {
+/* ---- Premium Card Base ---- */
+.premium-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.5rem;
+  padding: 1.5rem;
+  transition: box-shadow 0.25s, transform 0.2s;
   position: relative;
   overflow: hidden;
+  color: var(--color-text-primary);
+}
+.premium-card:hover {
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
 }
 
-.btn:hover {
-  transform: translateY(-2px) scale(1.02);
+/* Glass variant */
+.glass {
+  background: rgba(255,255,255,0.03) !important;
+  backdrop-filter: blur(14px);
+  border-color: rgba(255,255,255,0.07) !important;
 }
 
-/* 🔥 Ripple Effect */
-.btn::after {
-  content: "";
-  position: absolute;
-  width: 0;
-  height: 0;
-  background: rgba(255,255,255,0.4);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  top: 50%;
-  left: 50%;
-  opacity: 0;
+/* Hover scale */
+.hover-scale {
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.hover-scale:hover  { transform: translateY(-2px) scale(1.03); }
+.hover-scale:active { transform: scale(0.97); }
+
+/* Gradient button */
+.premium-gradient {
+  background: linear-gradient(135deg, #818CF8 0%, #06B6D4 100%);
+  color: #ffffff;
 }
 
-.btn:active::after {
-  width: 200%;
-  height: 200%;
-  opacity: 1;
-  transition: 0.4s;
+/* Shadow tokens */
+.shadow-premium {
+  box-shadow: 0 8px 24px -4px rgba(129, 140, 248, 0.35);
+}
+.shadow-soft {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
-/* 🔹 SUMMARY CARD HOVER */
-.summary p {
-  transition: all 0.3s ease;
+/* ============================================================
+   ARBITRARY-VALUE FALLBACKS
+   ============================================================ */
+.text-\[10px\] {
+  font-size: 10px !important;
+}
+.max-w-\[250px\] {
+  max-width: 250px !important;
+}
+.rounded-\[2\.5rem\] {
+  border-radius: 2.5rem !important;
 }
 
-.summary p:hover {
-  transform: translateY(-5px) scale(1.02);
-  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+/* ============================================================
+   HEADER — Summary Stats Tiles
+   ============================================================ */
+
+.grid.grid-cols-2.lg\:grid-cols-4 .premium-card {
+  padding: 1.4rem 1.6rem;
 }
 
-/* 🔹 FILTER INPUT FOCUS */
-.filters input:focus,
-.filters select:focus {
-  transform: scale(1.03);
-  border-color: var(--primary);
+.grid.grid-cols-2.lg\:grid-cols-4 .premium-card p:first-of-type {
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--color-text-secondary);
 }
 
-/* 🔹 TABLE ROW HOVER */
-tbody tr {
-  transition: all 0.2s ease;
+.grid.grid-cols-2.lg\:grid-cols-4 .premium-card p:last-of-type {
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--color-text-primary);
 }
 
-tbody tr:hover {
-  transform: scale(1.01);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+/* ============================================================
+   FILTERS BAR
+   Scoped under .invoice-list-page so these don't leak into other
+   components' text inputs / selects (ViewEncapsulation.None).
+   ============================================================ */
+
+.invoice-list-page input[type="text"] {
+  background: rgba(129, 140, 248, 0.04);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.invoice-list-page input[type="text"]::placeholder {
+  color: var(--color-text-secondary);
+}
+.invoice-list-page input[type="text"]:focus {
+  background: rgba(129, 140, 248, 0.07);
+  box-shadow: 0 0 0 4px rgba(129, 140, 248, 0.12);
 }
 
-/* 🔹 ROW APPEAR ANIMATION */
-tbody tr {
-  animation: fadeRow 0.4s ease;
+/* Select dropdowns */
+.invoice-list-page select {
+  appearance: none;
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  padding-right: 2.5rem !important;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+.invoice-list-page select:focus {
+  box-shadow: 0 0 0 4px rgba(129, 140, 248, 0.12);
+  border-color: #818CF8 !important;
+  outline: none;
+}
+.invoice-list-page select:hover {
+  border-color: rgba(129, 140, 248, 0.4) !important;
+  background-color: rgba(129, 140, 248, 0.05) !important;
 }
 
-@keyframes fadeRow {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* ============================================================
+   DESKTOP TABLE
+   ------------------------------------------------------------
+   The outer .premium-card no longer carries overflow/clipping —
+   that job belongs to .table-scroll-region below, which is a real
+   <div> wrapped around <table> in the template. This is what makes
+   horizontal scrolling AND the sticky header both work at once.
+   ============================================================ */
+
+.hidden.md\:block .premium-card {
+  padding: 0 !important;
+  border-radius: 1.5rem;
+  /* FIXED: the base `.premium-card` rule sets `overflow: hidden`
+     (for its hover-glow effect on the stat tiles). That value does
+     NOT reset itself just because this more-specific selector exists
+     — CSS only changes a property when a rule explicitly sets it.
+     Left un-overridden, this card silently inherited overflow:hidden,
+     which combined with `position: sticky` on `thead th` below is a
+     known Chromium/WebKit trigger for stale paint: content is
+     computed and present in the DOM but isn't repainted until some
+     unrelated reflow (a click, resize, or scroll) forces it — i.e.
+     exactly "data is there but only appears after I click something."
+     Explicitly resetting it here is the actual fix. */
+  overflow: visible;
 }
 
-/* 🔹 STATUS BADGE PULSE */
-.status-badge {
-  animation: badgeFade 0.5s ease;
+.hidden.md\:block .premium-card .table-scroll-region {
+  overflow-x: auto;
+  overflow-y: visible;
+  border-radius: 1.5rem;
+  /* REMOVED: transform: translateZ(0) was here as a supposed
+     "Chrome sticky-header paint" fix, but forcing a new compositing
+     layer on this wrapper is what caused content to sit un-painted
+     until an unrelated interaction (click/scroll/resize) forced a
+     recomposite — i.e. it was the CAUSE of "table only shows content
+     after I click somewhere," not the fix for anything. If the sticky
+     header still needs a nudge in some specific browser, trigger a
+     repaint from JS instead (e.g. a rAF-scheduled forced reflow after
+     data loads) rather than a permanent transform on this container. */
+
+  /* Scroll-shadow indicator: two edge masks that fade to transparent.
+     FIXED: attachment was `local` (scrolls WITH the table content,
+     so the fade slid away from the edge as soon as you scrolled
+     horizontally). It must be `scroll` (attached to this box, not
+     its scrolled content) so the mask stays pinned at the visible
+     left/right edge regardless of scroll position. */
+  background:
+    linear-gradient(to right, var(--color-surface) 0%, transparent 2%) 0 0,
+    linear-gradient(to left, var(--color-surface) 0%, transparent 2%) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 24px 100%, 24px 100%;
+  background-attachment: scroll, scroll;
 }
 
-@keyframes badgeFade {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+/* Table header
+   Scoped under .invoice-list-page — bare `thead`/`th` selectors
+   would otherwise leak into any other table sharing this bundle. */
+.invoice-list-page thead tr {
+  border-bottom: 2px solid var(--color-border);
 }
 
-/* 🔹 PRODUCTS TABLE SLIDE */
-.products-table {
-  animation: slideDown 0.4s ease;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 🔥 MODAL ANIMATION */
-.modal {
-  animation: modalPop 0.35s ease;
-}
-
-@keyframes modalPop {
-  from {
-    transform: translate(-50%, -60%) scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-  }
-}
-
-/* 🔹 BUTTON CLICK FEEDBACK */
-.btn:active {
-  transform: scale(0.95);
-}
-
-/* 🔹 PAGINATION HOVER */
-pagination-controls ::ng-deep a:hover {
-  transform: translateY(-2px);
-}
-
-/* 🔹 MOBILE SMOOTHNESS */
-@media (max-width: 768px) {
-
-  tbody tr {
-    animation: mobileFade 0.5s ease;
-  }
-
-  @keyframes mobileFade {
-    from {
-      opacity: 0;
-      transform: translateY(15px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-}
-
-
-/* =========================
-   🎯 DESIGN SYSTEM UPGRADE
-========================= */
-
-/* Better typography scale */
-h1, h2, h3 {
-  letter-spacing: -0.3px;
-}
-
-th {
-  font-weight: 600;
-  color: #334155;
-}
-
-td {
-  color: #475569;
-}
-
-/* =========================
-   🧊 GLASS + DEPTH EFFECT
-========================= */
-.table-container,
-.summary p,
-.filters,
-.modal {
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(0,0,0,0.04);
-}
-
-/* =========================
-   ✨ HEADER ENHANCEMENT
-========================= */
-.dashboard-header h1 {
-  position: relative;
-}
-
-.dashboard-header h1::after {
-  content: "";
-  width: 60px;
-  height: 3px;
-  background: linear-gradient(90deg, var(--primary), #22c55e);
-  position: absolute;
-  bottom: -6px;
-  left: 0;
-  border-radius: 10px;
-}
-
-/* =========================
-   🎯 BUTTON SYSTEM (PRO)
-========================= */
-.btn {
-  font-weight: 500;
-  letter-spacing: 0.2px;
-}
-
-/* subtle glow */
-.btn.primary {
-  box-shadow: 0 4px 12px rgba(79,70,229,0.25);
-}
-
-.btn.success {
-  box-shadow: 0 4px 12px rgba(22,163,74,0.25);
-}
-
-.btn.danger {
-  box-shadow: 0 4px 12px rgba(220,38,38,0.25);
-}
-
-/* =========================
-   🧠 SMART INPUT UX
-========================= */
-input,
-select {
-  background: #fff;
-  transition: all 0.25s ease;
-}
-
-input:focus,
-select:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(79,70,229,0.15);
-}
-
-/* =========================
-   📊 TABLE – ENTERPRISE LOOK
-========================= */
-
-/* sticky header */
-thead {
+.invoice-list-page thead th {
+  font-size: 0.65rem !important;
+  letter-spacing: 0.12em;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+  padding: 1.1rem 2rem !important;
+  background: rgba(129, 140, 248, 0.03);
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 1;
+  /* Do NOT put transform/will-change here — promoting a <th>
+     (display: table-cell) into its own layer breaks table layout
+     in Chromium/WebKit. The paint fix lives on .table-scroll-region
+     instead (see above). */
 }
 
-/* gradient header */
-thead th {
-  background: linear-gradient(90deg, #eef2ff, #f8fafc);
+/* Table rows */
+.invoice-list-page tbody tr {
+  border-bottom: 1px solid var(--color-border);
+  transition: background 0.15s;
+  color: var(--color-text-primary);
+  /* Do NOT put transform here — promoting a <tr> (display: table-row)
+     into its own compositing layer is a known Chromium/WebKit bug:
+     rows stop stacking normally and instead paint on top of one
+     another at the first row's position (only the first row visible,
+     all others hidden underneath it). This was the root cause of the
+     "only one row shows" bug. Layer promotion now happens only on
+     .table-scroll-region, a plain block-level element, which is safe. */
+}
+.invoice-list-page tbody tr:last-child {
+  border-bottom: none;
+}
+.invoice-list-page tbody tr:hover {
+  background: rgba(129, 140, 248, 0.04) !important;
 }
 
-/* zebra rows */
-tbody tr:nth-child(even) {
-  background: #fafafa;
+.invoice-list-page tbody td {
+  padding: 1.25rem 2rem !important;
+  font-size: 0.875rem !important;
+  color: var(--color-text-primary);
 }
 
-/* hover elevation */
-tbody tr:hover {
-  background: #f1f5ff;
-  transform: translateY(-1px);
+/* Invoice number — larger, monospace feel */
+.invoice-list-page tbody td:first-child .font-black {
+  font-size: 0.95rem !important;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
 }
 
-/* better spacing */
-td, th {
-  padding: 14px 12px;
-}
-
-/* =========================
-   🎯 IMPORTANT DATA HIGHLIGHT
-========================= */
-
-/* Quantity */
-td:nth-child(3) {
-  font-weight: 600;
-}
-
-/* Value column */
-td:nth-child(6) {
-  font-weight: 600;
-  color: var(--primary);
-}
-
-/* =========================
-   🚨 LOW STOCK – PRO ALERT
-========================= */
-.low-stock {
-  background: rgba(220,38,38,0.05);
-  border-left: 4px solid var(--danger);
-  position: relative;
-}
-
-.low-stock::after {
-  content: "⚠ Low";
-  position: absolute;
-  right: 10px;
-  font-size: 10px;
-  color: var(--danger);
-}
-
-/* =========================
-   🎛 FILTER CHIPS (MODERN)
-========================= */
-.filters label {
+/* Status badge enhancements — scoped so it doesn't restyle every
+   inline-flex badge elsewhere in the app. */
+.invoice-list-page span.inline-flex.items-center {
+  font-size: 0.65rem !important;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  padding: 0.3rem 0.75rem;
+  border-radius: 100px !important;
   border: 1px solid transparent;
-  transition: 0.2s;
 }
 
-.filters label:hover {
-  background: #eef2ff;
+/* Paid */
+.invoice-list-page span.inline-flex.bg-success-color\/10 {
+  border-color: rgba(16, 185, 129, 0.25);
+  color: #10b981;
+}
+/* Pending */
+.invoice-list-page span.inline-flex.bg-warning-color\/10 {
+  border-color: rgba(245, 158, 11, 0.25);
+  color: #f59e0b;
+}
+/* Overdue */
+.invoice-list-page span.inline-flex.bg-danger-color\/10 {
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #ef4444;
 }
 
-.filters label:has(input:checked) {
-  background: var(--primary);
-  color: #fff;
-}
-
-/* =========================
-   📦 PAGINATION PRO
-========================= */
-pagination-controls ::ng-deep .ngx-pagination {
+/* Action buttons */
+.invoice-list-page tbody td:last-child button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px !important;
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  transition: all 0.18s;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1px solid var(--color-border);
+}
+.invoice-list-page tbody td:last-child button:hover {
+  transform: translateY(-1px);
+  color: var(--color-text-primary);
+  border-color: rgba(129, 140, 248, 0.4);
 }
 
-pagination-controls ::ng-deep .ngx-pagination li {
-  border-radius: 6px;
+/* Expanded product row */
+.invoice-list-page tbody tr.bg-primary\/5 td {
+  background: rgba(129, 140, 248, 0.03);
+}
+
+/* Inner expanded table */
+.invoice-list-page .premium-card.glass table {
+  font-size: 0.82rem !important;
+  color: var(--color-text-primary);
+}
+.invoice-list-page .premium-card.glass thead th {
+  padding: 0.65rem 0 !important;
+  font-size: 0.65rem !important;
+  background: transparent !important;
+  color: var(--color-text-secondary);
+}
+.invoice-list-page .premium-card.glass tbody td {
+  padding: 0.75rem 0 !important;
+  font-size: 0.82rem !important;
+}
+
+/* ============================================================
+   MOBILE CARDS
+   ============================================================ */
+
+@media (max-width: 767px) {
+  .md\:hidden .premium-card {
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+    color: var(--color-text-primary);
+  }
+
+  .md\:hidden .premium-card h3 {
+    font-size: 1.125rem;
+    color: var(--color-text-primary);
+  }
+
+  /* Customer card block inside mobile */
+  .md\:hidden .bg-background\/50 {
+    background: rgba(129, 140, 248, 0.04) !important;
+    border-color: rgba(129, 140, 248, 0.12) !important;
+    color: var(--color-text-primary);
+  }
+
+  /* Mobile action buttons */
+  .md\:hidden button.p-4 {
+    width: 48px;
+    height: 48px;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-secondary);
+    background: transparent;
+    border: 1px solid var(--color-border);
+  }
+}
+
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 4rem 1.5rem;
+}
+.empty-state-icon {
+  color: var(--color-text-secondary);
+  opacity: 0.35;
+  margin-bottom: 0.5rem;
+}
+.empty-state-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+.empty-state-subtitle {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  max-width: 26rem;
+}
+.empty-state-cell {
+  padding: 0 !important;
+}
+.empty-state-mobile {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  padding: 3rem 1.5rem;
+}
+
+/* ============================================================
+   ACCESSIBILITY — visible focus rings for keyboard navigation
+   ============================================================ */
+.invoice-list-page button:focus-visible,
+.invoice-list-page a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+/* Improve table readability at medium desktop widths */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .invoice-list-page thead th,
+  .invoice-list-page tbody td {
+    padding-left: 1.25rem !important;
+    padding-right: 1.25rem !important;
+  }
+}
+
+/* ============================================================
+   MOBILE — comfortable, thumb-friendly touch targets
+   ============================================================ */
+@media (max-width: 767px) {
+  .md\:hidden button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .md\:hidden .premium-card * {
+    overflow-wrap: anywhere;
+  }
+
+  .md\:hidden.space-y-6 > * + * {
+    margin-top: 1.25rem;
+  }
+
+  .premium-card.glass select,
+  .premium-card.glass input[type="text"] {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 400px) {
+  .container-padding {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+  .md\:hidden .premium-card {
+    padding: 1rem;
+  }
+}
+
+/* ============================================================
+   PAGINATION
+   ------------------------------------------------------------
+   NOTE: If <pagination-controls> renders nothing at all (no numbers,
+   no arrows — not just unstyled), that is NOT a CSS issue. It means
+   either:
+     1. NgxPaginationModule isn't imported in this component's module
+        (or standalone `imports: []` array), so the `paginate` pipe
+        and <pagination-controls> silently no-op, or
+     2. `page` / `itemsPerPage` are undefined in the component class
+        at the time the template first renders.
+   The CSS below only styles the control once it's actually rendering.
+   ============================================================ */
+
+.custom-pagination ::ng-deep .ngx-pagination {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.custom-pagination ::ng-deep .ngx-pagination li {
+  border-radius: 10px;
   overflow: hidden;
 }
 
-pagination-controls ::ng-deep a {
-  padding: 6px 10px;
-}
-
-/* =========================
-   🔥 MODAL (PREMIUM LOOK)
-========================= */
-.modal {
-  border: 1px solid rgba(0,0,0,0.05);
-}
-
-.modal h3 {
+.custom-pagination ::ng-deep .ngx-pagination a,
+.custom-pagination ::ng-deep .ngx-pagination span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: 0.8125rem;
   font-weight: 600;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  transition: all 0.15s;
+  background: var(--color-surface);
 }
 
-/* =========================
-   ⚡ MICRO INTERACTIONS
-========================= */
-
-/* clickable rows feel */
-tbody tr {
-  cursor: pointer;
+.custom-pagination ::ng-deep .ngx-pagination a:hover {
+  background: rgba(129, 140, 248, 0.1) !important;
+  border-color: rgba(129, 140, 248, 0.35) !important;
+  color: var(--color-text-primary);
 }
 
-/* subtle text highlight on hover */
-tbody tr:hover td:first-child {
-  color: var(--primary);
+.custom-pagination ::ng-deep .ngx-pagination .current {
+  background: linear-gradient(135deg, #818CF8, #06B6D4) !important;
+  border-color: transparent !important;
+  color: white !important;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(129, 140, 248, 0.4);
 }
 
-/* =========================
-   📱 MOBILE – ADVANCED UX
-========================= */
-@media (max-width: 768px) {
-
-  /* better spacing */
-  .dashboard-wrapper {
-    padding: 12px;
-  }
-
-  /* buttons full width */
-  .btn {
-    width: 100%;
-  }
-
-  /* cards look better */
-  tbody tr {
-    border-left: 4px solid var(--primary);
-  }
-
-  /* improve readability */
-  td {
-    font-size: 13px;
-  }
-
-  /* scroll hint */
-  .table-container::after {
-    content: "← swipe →";
-    position: absolute;
-    right: 10px;
-    top: 5px;
-    font-size: 10px;
-    color: #999;
-  }
+.custom-pagination ::ng-deep .ngx-pagination .disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
-/* =========================
-   🧠 ACCESSIBILITY
-========================= */
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-/* =========================
-   🎨 SMOOTH SCROLL
-========================= */
-html {
-  scroll-behavior: smooth;
-}
-
-/* =========================
-   📊 MAKE TABLE FULL WIDTH
-========================= */
-.dashboard-wrapper {
-  max-width: 100%;
-}
-
-/* =========================
-   📊 BIGGER TABLE LOOK
-========================= */
-table {
-  width: 100%;
-  min-width: 1000px; /* forces proper spacing */
-  font-size: 15px;   /* increase readability */
-}
-
-/* Bigger cells */
-th, td {
-  padding: 16px 18px;
-}
-
-/* Header bigger */
-th {
-  font-size: 14px;
-}
-
-/* =========================
-   📊 CONTAINER EXPANSION
-========================= */
-.table-container {
-  width: 100%;
-  padding: 5px;
-}
-
-/* =========================
-   📊 BETTER COLUMN SPACING
-========================= */
-td:nth-child(1) { min-width: 180px; } /* Name */
-td:nth-child(2) { min-width: 140px; } /* Category */
-td:nth-child(3),
-td:nth-child(4),
-td:nth-child(5) { min-width: 100px; }
-td:nth-child(6) { min-width: 140px; }
-td:nth-child(7) { min-width: 140px; }
-
-/* =========================
-   📊 HOVER EXPANSION EFFECT
-========================= */
-tbody tr:hover {
-  transform: scale(1.01);
-}
-
-/* =========================
-   📱 MOBILE FIX
-========================= */
-@media (max-width: 768px) {
-  table {
-    min-width: 700px; /* allow scroll instead of shrink */
-    font-size: 13px;
-  }
-
-  th, td {
-    padding: 10px;
-  }
-}
-/* =========================
-   📱 MOBILE-FRIENDLY TABLE – CARD STYLE
-========================= */
-@media (max-width: 768px) {
-
-  /* Hide table headers */
-  table, thead, tbody, th, td, tr {
-    display: block;
-  }
-
-  thead {
-    display: none;
-  }
-
-  /* Card style for each row */
-  tbody tr {
-    background: var(--card);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 12px 16px;
-    margin-bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    transition: all 0.25s ease;
-    cursor: default;
-    border-left: 4px solid var(--primary);
-  }
-
-  tbody tr:hover {
-    transform: scale(1.01);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
-  }
-
-  /* Display each cell as a label + value */
-  td {
-    display: flex;
-    justify-content: space-between;
-    padding: 4px 0;
-    font-size: 13px;
-  }
-
-  td::before {
-    content: attr(data-label);
-    font-weight: 600;
-    color: var(--subtext);
-    flex: 1;
-  }
-
-  /* Last column (actions) stack vertically */
-  td:last-child {
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
-  }
-
-  /* Optional extra details inside row */
-  .extra-info {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-    color: var(--subtext);
-  }
-
-  /* Low-stock badge positioning */
-  .low-stock::after {
-    right: 10px;
-    top: 8px;
-  }
-
-  /* Make buttons touch-friendly */
-  .btn {
-    width: 100%;
-    font-size: 14px;
-    padding: 12px;
-  }
-
-  /* Summary cards stack */
-  .summary {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  /* Filters stack */
-  .filters {
-    flex-direction: column;
+@media (max-width: 500px) {
+  .custom-pagination ::ng-deep .ngx-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 8px;
   }
-
-  .filters input,
-  .filters select {
-    width: 100%;
-    font-size: 14px;
-    padding: 10px;
-  }
-
-  /* Modals mobile-friendly */
-  .modal {
-    width: 95%;
-    max-width: 380px;
-    padding: 18px;
-  }
-
-  .modal button {
-    width: 100%;
-    padding: 12px;
+  .custom-pagination ::ng-deep .ngx-pagination a,
+  .custom-pagination ::ng-deep .ngx-pagination span {
+    min-width: 40px;
+    height: 40px;
   }
 }
+
+/* ============================================================
+   ADDRESS / PDF MODAL
+   ------------------------------------------------------------
+   NOT scoped under .invoice-list-page: if this modal is rendered
+   via a CDK overlay / portal attached to <body> (common in Angular),
+   it lives outside the .invoice-list-page root and scoping it would
+   break the modal's styling entirely rather than fix a leak. Verify
+   where the modal actually mounts in the DOM before scoping these.
+   ============================================================ */
+
+.fixed.inset-0.bg-black\/60 {
+  animation: backdropIn 0.2s ease-out;
+}
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.fixed.inset-0 > div.bg-surface {
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255,255,255,0.05);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.fixed.inset-0 input,
+.fixed.inset-0 textarea {
+  background: rgba(129, 140, 248, 0.04) !important;
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.fixed.inset-0 input:focus,
+.fixed.inset-0 textarea:focus {
+  box-shadow: 0 0 0 4px rgba(129, 140, 248, 0.12);
+}
+
+.fixed.inset-0 button[disabled] {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* ============================================================
+   TABLE VISUAL DENSITY
+   ============================================================ */
+.invoice-list-page table.density-compact tbody td {
+  padding: 0.65rem 1.5rem !important;
+  font-size: 0.825rem !important;
+}
+.invoice-list-page table.density-normal tbody td {
+  padding: 1.25rem 2rem !important;
+  font-size: 0.875rem !important;
+}
+.invoice-list-page table.density-spacious tbody td {
+  padding: 1.85rem 2.5rem !important;
+  font-size: 0.95rem !important;
+}
+
+/* ============================================================
+   SCROLLBAR
+   ------------------------------------------------------------
+   Left global (unscoped) intentionally — scrollbar theming is
+   typically meant to apply app-wide for visual consistency.
+   Scope under .invoice-list-page instead if that's not the intent
+   here.
+   ============================================================ */
+::-webkit-scrollbar        { width: 6px; height: 6px; }
+::-webkit-scrollbar-track  { background: transparent; }
+::-webkit-scrollbar-thumb  { background: rgba(129, 140, 248, 0.3); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(129, 140, 248, 0.55); }

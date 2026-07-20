@@ -1,164 +1,370 @@
-.challan-list {
-  padding: 1.5rem;
-  background: #f9fafb;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  font-family: 'Segoe UI', sans-serif;
+/* ==========================================
+   CHALLAN LIST
+========================================== */
+
+.challan-list{
+    max-width:1400px;
+    margin:25px auto;
+    padding:24px;
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    border:1px solid var(--color-border);
+    border-radius:18px;
+    box-shadow:var(--shadow-soft);
 }
 
-/* Header */
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-.header h2 {
-  margin: 0;
-  font-size: 1.4rem;
-  color: #2d3748;
-  font-weight: 600;
-}
-.primary-btn {
-  background: #2563eb;
-  color: white;
-  border: none;
-  padding: 0.6rem 1rem;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-.primary-btn:hover {
-  background: #1e40af;
+/* ==========================================
+   HEADER
+========================================== */
+
+.header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:15px;
+    margin-bottom:20px;
 }
 
-.header-buttons {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
+.header h2{
+    font-size:28px;
+    font-weight:700;
+    color:var(--color-text-primary);
 }
 
-button.btn {
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: none;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
+/* ==========================================
+   BUTTONS
+========================================== */
+
+.header-buttons{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
 }
 
-
-button.secondary {
-  background: #f1f1f1;
-  color: #333;
+button,
+.primary-btn,
+button.btn{
+    height:44px;
+    padding:0 18px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+    transition:.25s;
 }
 
-button.secondary:hover {
-  background: #e5e5e5;
+.primary-btn{
+    background:linear-gradient(135deg,var(--color-primary),var(--color-accent));
+    color:#fff;
 }
 
-/* Controls */
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  align-items: center;
-}
-.search-input {
-  flex: 1;
-  padding: 0.6rem 1rem;
-  border: 1px solid #cbd5e0;
-  border-radius: 8px;
-}
-.per-page select {
-  padding: 0.4rem;
-  border-radius: 6px;
-  border: 1px solid #cbd5e0;
+.primary-btn:hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px 18px rgba(99,102,241,.25);
 }
 
-/* Table */
-.table-wrapper {
-  overflow-x: auto;
-}
-.list-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: white;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.list-table th,
-.list-table td {
-  padding: 0.8rem;
-  border-bottom: 1px solid #e2e8f0;
-  text-align: left;
-}
-.list-table th {
-  background: #f1f5f9;
-  font-weight: 600;
-  color: #374151;
-}
-.actions-col {
-  width: 220px;
-}
-.actions {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-.actions button {
-  border: none;
-  padding: 0.4rem 0.7rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  transition: 0.2s;
-}
-.edit-btn {
-  background: #fbbf24;
-  color: #111;
-}
-.edit-btn:hover { background: #d97706; color: white; }
-.download-btn {
-  background: #34d399;
-  color: #111;
-}
-.download-btn:hover { background: #059669; color: white; }
-.delete-btn {
-  background: #ef4444;
-  color: white;
-}
-.delete-btn:hover { background: #b91c1c; }
-
-/* Loading + Empty */
-.loading, .no-data {
-  text-align: center;
-  padding: 1rem;
-  color: #6b7280;
+button.secondary{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    border:1px solid var(--color-border);
 }
 
-/* Pagination */
-.pagination {
-  display: flex;
-  justify-content: center;
-  margin-top: 1rem;
+button.secondary:hover{
+    background:rgba(99,102,241,.08);
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .header {
-    flex-direction: column;
-    gap: 0.8rem;
-  }
-  .controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .actions {
-    flex-direction: column;
-  }
-  .actions button {
-    width: 100%;
-  }
+/* ==========================================
+   SEARCH + FILTER
+========================================== */
+
+.controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:15px;
+    align-items:center;
+    margin-bottom:20px;
+}
+
+.search-input{
+    flex:1;
+    min-width:250px;
+    height:46px;
+    padding:0 16px;
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    transition:.3s;
+}
+
+.search-input::placeholder{
+    color:var(--color-text-secondary);
+}
+
+.search-input:focus{
+    outline:none;
+    border-color:var(--color-primary);
+    box-shadow:0 0 0 4px rgba(99,102,241,.15);
+}
+
+.per-page{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:var(--color-text-primary);
+}
+
+.per-page select{
+    height:46px;
+    padding:0 14px;
+    border-radius:10px;
+    border:1px solid var(--color-border);
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+/* ==========================================
+   TABLE
+========================================== */
+
+.table-wrapper{
+    overflow-x:auto;
+    border-radius:14px;
+}
+
+.list-table{
+    width:100%;
+    min-width:900px;
+    border-collapse:collapse;
+    background:var(--color-surface);
+}
+
+.list-table thead{
+    background:linear-gradient(135deg,var(--color-primary),var(--color-accent));
+}
+
+.list-table th{
+    padding:15px;
+    color:#fff;
+    font-size:15px;
+    font-weight:600;
+    text-align:center;
+}
+
+.list-table td{
+    padding:14px;
+    color:var(--color-text-primary);
+    text-align:center;
+    border-bottom:1px solid var(--color-border);
+}
+
+.list-table tbody tr{
+    transition:.25s;
+}
+
+.list-table tbody tr:hover{
+    background:rgba(99,102,241,.08);
+}
+
+/* ==========================================
+   ACTIONS
+========================================== */
+
+.actions-col{
+    width:240px;
+}
+
+.actions{
+    display:flex;
+    justify-content:center;
+    gap:8px;
+    flex-wrap:wrap;
+}
+
+.actions button{
+    padding:8px 14px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:14px;
+    font-weight:600;
+    transition:.25s;
+}
+
+.edit-btn{
+    background:#facc15;
+    color:#111827;
+}
+
+.edit-btn:hover{
+    background:#eab308;
+}
+
+.download-btn{
+    background:#22c55e;
+    color:#fff;
+}
+
+.download-btn:hover{
+    background:#16a34a;
+}
+
+.delete-btn{
+    background:#ef4444;
+    color:#fff;
+}
+
+.delete-btn:hover{
+    background:#dc2626;
+}
+
+/* ==========================================
+   INPUTS INSIDE TABLE
+========================================== */
+
+.list-table input,
+.list-table select{
+    width:100%;
+    height:42px;
+    padding:0 12px;
+    border-radius:8px;
+    border:1px solid var(--color-border);
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+.list-table input:focus,
+.list-table select:focus{
+    outline:none;
+    border-color:var(--color-primary);
+    box-shadow:0 0 0 3px rgba(99,102,241,.15);
+}
+
+.list-table select option{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+/* ==========================================
+   LOADING
+========================================== */
+
+.loading,
+.no-data{
+    text-align:center;
+    padding:25px;
+    color:var(--color-text-secondary);
+    font-size:15px;
+}
+
+/* ==========================================
+   PAGINATION
+========================================== */
+
+.pagination{
+    margin-top:25px;
+    display:flex;
+    justify-content:center;
+}
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+.dark .challan-list{
+    background:var(--color-surface);
+}
+
+.dark .search-input,
+.dark .per-page select,
+.dark .list-table input,
+.dark .list-table select{
+    background:#1e293b;
+    color:#f8fafc;
+    border:1px solid #475569;
+}
+
+.dark .search-input::placeholder{
+    color:#94a3b8;
+}
+
+.dark .list-table select option{
+    background:#1e293b;
+    color:#fff;
+}
+
+.dark .list-table tbody tr:hover{
+    background:rgba(99,102,241,.15);
+}
+
+.dark button.secondary{
+    background:#1e293b;
+    color:#fff;
+    border-color:#475569;
+}
+
+.dark button.secondary:hover{
+    background:#334155;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media(max-width:768px){
+
+.challan-list{
+    padding:15px;
+}
+
+.header{
+    flex-direction:column;
+    align-items:flex-start;
+}
+
+.header h2{
+    font-size:22px;
+}
+
+.controls{
+    flex-direction:column;
+    align-items:stretch;
+}
+
+.search-input{
+    width:100%;
+    min-width:100%;
+}
+
+.per-page{
+    width:100%;
+    justify-content:space-between;
+}
+
+.per-page select{
+    flex:1;
+}
+
+.header-buttons{
+    width:100%;
+}
+
+.header-buttons button,
+.primary-btn{
+    width:100%;
+}
+
+.actions{
+    flex-direction:column;
+}
+
+.actions button{
+    width:100%;
+}
+
+.list-table{
+    min-width:800px;
+}
+
 }

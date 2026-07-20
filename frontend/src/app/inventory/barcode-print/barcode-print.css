@@ -1,0 +1,116 @@
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.header h2 {
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: #1d3557;
+}
+
+.header-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+button.btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: none;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+button.primary {
+  background: #6a11cb;
+  color: white;
+}
+
+button.primary:hover {
+  background: #1d3557;
+}
+
+button.secondary {
+  background: #f1f1f1;
+  color: #333;
+}
+
+button.secondary:hover {
+  background: #e5e5e5;
+}
+
+.toolbar{
+  padding:20px;
+  text-align:right;
+}
+
+button{
+  background:#1976d2;
+  color:white;
+  border:none;
+  padding:8px 16px;
+  cursor:pointer;
+}
+
+.header {
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:20px;
+}
+
+.btn{
+background:#1976d2;
+color:white;
+padding:8px 15px;
+border:none;
+cursor:pointer;
+border-radius:4px;
+}
+
+.barcode-preview{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:15px;
+}
+
+.barcode-box{
+border:1px solid #ddd;
+padding:8px;
+text-align:center;
+background:white;
+}
+
+.title{
+font-size:11px;
+font-weight:600;
+margin-bottom:5px;
+}
+
+.barcode-grid {
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:20px;
+padding:20px;
+}
+
+.barcode-label{
+border:1px solid #ddd;
+padding:10px;
+text-align:center;
+background:white;
+}
+
+.barcode-title{
+font-size:20px;
+font-weight:600;
+margin-bottom:5px;
+}

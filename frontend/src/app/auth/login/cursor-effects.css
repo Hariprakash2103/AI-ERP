@@ -1,0 +1,77 @@
+/* =========================================================
+   ADVANCED CURSOR ENGINE — append this block to src/styles.css
+   Pairs with cursor-effects.ts. Replaces the earlier
+   .cursor-dot / .touch-ripple rules (remove those if present —
+   this supersedes them).
+========================================================= */
+
+/* hide the native cursor only once JS confirms it's running,
+   so a script failure never leaves the user with no cursor at all */
+body.has-custom-cursor,
+body.has-custom-cursor * {
+  cursor: none;
+}
+
+.cursor-trail-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+/* outer ring — lags behind the pointer, expands on magnetic hover / click */
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+  z-index: 9999;
+  transition: width .2s ease, height .2s ease, border-color .2s ease, opacity .2s ease;
+  will-change: transform;
+}
+
+.cursor-ring.is-clicking {
+  border-color: rgba(251, 191, 36, 0.9);
+}
+
+/* inner core — snaps quickly, small glowing dot */
+.cursor-core {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fbbf24, #10b981 70%);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform;
+}
+
+@media (pointer: coarse) {
+  .cursor-ring,
+  .cursor-core {
+    display: none;
+  }
+  body.has-custom-cursor,
+  body.has-custom-cursor * {
+    cursor: auto; /* never hide the cursor on touch devices */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-trail-canvas,
+  .cursor-ring,
+  .cursor-core {
+    display: none;
+  }
+}

@@ -352,7 +352,7 @@ th{
   <div class="logo"><img src="data:image/png;base64,${logoBase64}" /></div>
   <div class="company">
     <h1>WIGRO GREEN TECH</h1>
-    <h2 class="tamil-name">விக்ரோ உரக்கடை</h2>
+    <h2 class="tamil-name">விக்</h2>
     <p>(Your One-Stop, Well Equipped Agro Clinic)</p>
     <p>310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141</p>
     <p>PL.NO: TN/2025-26/VNGR/SVPR/RL0006; FL.NO: 465/RS/VNR/SVPR/2025-2030; SL.NO: 2432/VNR/2025</p>

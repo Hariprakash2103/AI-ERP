@@ -227,3 +227,111 @@ input:focus, select:focus {
   border: 1px solid #ddd;
   text-align: center;
 }
+
+
+/* Dark only for the Invoice Component */
+
+.invoice-page{
+    background: transparent;
+    color: inherit;
+}
+
+.invoice-container{
+    gap:30px;
+}
+
+/* Cards */
+
+.card{
+    background:#1e293b;
+    color:#f8fafc;
+    border:1px solid #334155;
+}
+
+/* Heading */
+
+.page-header h1{
+    color:#ffffff;
+}
+
+.page-header .subtitle{
+    color:#cbd5e1;
+}
+
+.card h2{
+    color:#ffffff;
+}
+
+/* Labels */
+
+.form-group label{
+    color:#e5e7eb;
+}
+
+/* Inputs */
+
+input,
+select{
+    background:#334155;
+    color:#ffffff;
+    border:1px solid #475569;
+}
+
+input::placeholder{
+    color:#94a3b8;
+}
+
+input:focus,
+select:focus{
+    border-color:#6a11cb;
+    box-shadow:0 0 10px rgba(106,17,203,.35);
+}
+
+/* Dropdown */
+
+.dropdown{
+    background:#1e293b;
+    border-color:#475569;
+}
+
+.dropdown li{
+    color:white;
+}
+
+.dropdown li:hover{
+    background:#6a11cb;
+}
+
+/* Disabled Fields */
+
+.stock-field,
+.place-field{
+    background:#475569;
+    color:white;
+    border-color:#64748b;
+}
+
+/* Scanner */
+
+.scanner-wrapper{
+    background:#1e293b;
+}
+
+/* Buttons */
+
+.add-btn{
+    background:#374151;
+    color:white;
+}
+
+.add-btn:hover{
+    background:#4b5563;
+}
+
+.remove-btn{
+    background:#dc3545;
+}
+
+.save-btn{
+    background:linear-gradient(135deg,#6a11cb,#2575fc);
+}

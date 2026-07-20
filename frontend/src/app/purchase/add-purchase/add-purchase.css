@@ -4,13 +4,16 @@
 }
 
 .add-purchase-wrapper {
+  width: 100%;
   max-width: 900px;
-  margin: 40px auto;
-  padding: 20px;
+  margin: 30px auto;
+  padding: 20px auto;
 }
 
 .form-card {
-  background: #fff;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  width: 100%;
   padding: 30px;
   border-radius: 15px;
   box-shadow: 0 15px 35px rgba(0,0,0,0.08);
@@ -38,19 +41,93 @@
   color: #555;
 }
 
+/* ==========================================
+   INPUT & SELECT STYLING
+========================================== */
+
 .form-group input,
-.form-group select {
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid #ddd;
-  outline: none;
-  transition: all 0.3s ease;
+.form-group select,
+.form-group textarea{
+
+    width:100%;
+
+    height:48px;
+
+    padding:0 15px;
+
+    border:1px solid var(--color-border);
+
+    border-radius:10px;
+
+    background:var(--color-surface);
+
+    color:var(--color-text-primary);
+
+    font-size:15px;
+
+    font-weight:500;
+
+    transition:all .3s ease;
+
+    outline:none;
+
 }
 
+/* Placeholder */
+
+.form-group input::placeholder,
+.form-group textarea::placeholder{
+
+    color:var(--color-text-secondary);
+
+}
+
+/* Focus */
+
 .form-group input:focus,
-.form-group select:focus {
-  border-color: #6a11cb;
-  box-shadow: 0 0 10px rgba(106,17,203,0.2);
+.form-group select:focus,
+.form-group textarea:focus{
+
+    border-color:var(--color-primary);
+
+    box-shadow:0 0 0 4px rgba(99,102,241,.15);
+
+}
+
+/* Disabled */
+
+.form-group input:disabled,
+.form-group select:disabled{
+
+    opacity:.7;
+
+    cursor:not-allowed;
+
+}
+.form-group select{
+
+    appearance:none;
+
+    -webkit-appearance:none;
+
+    -moz-appearance:none;
+
+    cursor:pointer;
+
+    padding-right:45px;
+
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='%236366f1' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6'/%3E%3C/svg%3E");
+
+    background-repeat:no-repeat;
+
+    background-position:right 15px center;
+
+}
+.form-group input:hover,
+.form-group select:hover{
+
+    border-color:var(--color-primary);
+
 }
 
 /* Buttons */
@@ -171,4 +248,166 @@
   .remove-btn {
     margin-top: 0;
   }
+}
+/* ==========================================
+   RESPONSIVE - TABLET
+========================================== */
+
+@media (max-width: 768px) {
+
+  .add-purchase-wrapper{
+      width:100%;
+      max-width:100%;
+      padding:15px;
+      margin:20px auto;
+  }
+
+  .form-card{
+      width:100%;
+      padding:20px;
+      border-radius:14px;
+  }
+
+  .form-card h2{
+      font-size:22px;
+      margin-bottom:18px;
+  }
+
+  .form-group{
+      margin-bottom:14px;
+  }
+
+  .form-group label{
+      font-size:14px;
+  }
+
+  .form-group input,
+  .form-group select{
+      width:100%;
+      padding:12px;
+      font-size:15px;
+  }
+
+  .supplier-form,
+  .products-wrapper{
+      padding:15px;
+  }
+
+  .product-row{
+      flex-direction:column;
+      gap:12px;
+      align-items:stretch;
+  }
+
+  .product-row>*{
+      width:100%;
+  }
+
+  .btn{
+      width:100%;
+      padding:12px;
+      font-size:15px;
+  }
+
+  .btn.back{
+      width:auto;
+  }
+
+  .remove-btn{
+      margin-top:0;
+      width:100%;
+  }
+
+}
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width:480px){
+
+.add-purchase-wrapper{
+
+    padding:10px;
+
+    margin:12px auto;
+
+}
+
+.form-card{
+
+    padding:16px;
+
+    border-radius:12px;
+
+}
+
+.form-card h2{
+
+    font-size:20px;
+
+}
+
+.form-group label{
+
+    font-size:13px;
+
+}
+
+.form-group input,
+.form-group select{
+
+    padding:10px;
+
+    font-size:14px;
+
+}
+
+.supplier-form,
+.products-wrapper{
+
+    padding:12px;
+
+}
+
+.btn{
+
+    padding:11px;
+
+    font-size:14px;
+
+}
+
+.btn.back{
+
+    padding:9px 14px;
+
+    font-size:13px;
+
+}
+
+}
+.dark .form-group input,
+.dark .form-group select,
+.dark .form-group textarea{
+
+    background:#1f2937;
+
+    color:#f8fafc;
+
+    border:1px solid #475569;
+
+}
+
+.dark .form-group input::placeholder{
+
+    color:#94a3b8;
+
+}
+
+.dark .form-group select option{
+
+    background:#1f2937;
+
+    color:#f8fafc;
+
 }

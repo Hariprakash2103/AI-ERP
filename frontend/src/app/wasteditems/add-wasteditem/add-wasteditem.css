@@ -1,13 +1,13 @@
 /* Container */
-.container {
-  max-width: 600px;
-  margin: 40px auto;
-  padding: 25px 30px;
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  transition: all 0.3s ease-in-out;
+.container{
+    max-width:600px;
+    margin:40px auto;
+    padding:25px 30px;
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    box-shadow:var(--shadow-soft);
 }
 
 .container:hover {
@@ -16,71 +16,158 @@
 }
 
 /* Heading */
-.container h2 {
-  margin-bottom: 20px;
-  text-align: center;
-  font-size: 1.8rem;
-  font-weight: 600;
-  color: #333;
+.container h2{
+    color:var(--color-text-primary);
+    text-align:center;
+    font-size:1.8rem;
+    font-weight:600;
+    margin-bottom:20px;
 }
-
 /* Labels */
-form label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 600;
-  color: #444;
+form label{
+    display:block;
+    margin-bottom:8px;
+    font-weight:600;
+    color:var(--color-text-primary);
 }
 
 /* Select & Input */
-form select,
-form input {
-  width: 100%;
-  padding: 10px 14px;
-  margin-bottom: 18px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  background: #fafafa;
-  font-size: 1rem;
-  transition: border 0.2s, box-shadow 0.2s;
+/* ==========================
+   Modern Input & Select
+========================== */
+
+form input,
+form select {
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    margin-bottom: 18px;
+
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+
+    font-size: 15px;
+    font-weight: 500;
+
+    outline: none;
+    transition: all 0.25s ease;
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
 }
 
-form select:focus,
-form input:focus {
-  outline: none;
-  border-color: #007bff;
-  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
-  background: #fff;
+/* Placeholder */
+
+form input::placeholder{
+    color: var(--color-text-secondary);
+    opacity: .8;
 }
+
+/* Focus */
+
+form input:focus,
+form select:focus{
+    border-color: var(--color-primary);
+    background: var(--color-surface);
+
+    box-shadow:
+        0 0 0 4px rgba(99,102,241,.15),
+        0 6px 16px rgba(99,102,241,.08);
+}
+
+/* Hover */
+
+form input:hover,
+form select:hover{
+    border-color: var(--color-primary);
+}
+
+/* Disabled */
+
+form input:disabled,
+form select:disabled{
+    opacity:.6;
+    cursor:not-allowed;
+}
+
+/* Select Options */
+
+form select option{
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+}
+
+/* Dark Theme */
+
+.dark form input,
+.dark form select{
+    background:#1e293b;
+    color:#f8fafc;
+    border:1px solid #475569;
+}
+
+.dark form input::placeholder{
+    color:#94a3b8;
+}
+
+.dark form select option{
+    background:#1e293b;
+    color:#f8fafc;
+}
+
+.dark form input:focus,
+.dark form select:focus{
+    border-color:#818cf8;
+    box-shadow:
+        0 0 0 4px rgba(129,140,248,.18),
+        0 6px 16px rgba(0,0,0,.25);
+}
+form input::placeholder{
+    color:var(--color-text-secondary);
+}
+
+form select option{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+form input:focus,
+form select:focus{
+    outline:none;
+    border-color:var(--color-primary);
+    box-shadow:0 0 0 4px rgba(99,102,241,.15);
+}
+
 
 /* Info Section */
-form div p {
-  margin: 6px 0;
-  font-size: 0.95rem;
-  color: #555;
+form div p{
+    color:var(--color-text-secondary);
+    margin:8px 0;
 }
 
-form div strong {
-  color: #222;
+form div strong{
+    color:var(--color-text-primary);
 }
 
 /* Button */
-form button {
-  width: 100%;
-  padding: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-  border: none;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #007bff, #0056b3);
-  color: #fff;
-  cursor: pointer;
-  transition: background 0.3s, transform 0.2s;
+form button{
+    width:100%;
+    height:46px;
+    border:none;
+    border-radius:10px;
+    background:linear-gradient(135deg,var(--color-primary),var(--color-accent));
+    color:#fff;
+    font-weight:600;
+    cursor:pointer;
+    transition:.3s;
 }
-
-form button:hover {
-  background: linear-gradient(135deg, #0056b3, #003d80);
-  transform: scale(1.02);
+form button:hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px 20px rgba(99,102,241,.3);
 }
 
 form button:active {
@@ -119,13 +206,54 @@ form button:active {
 }
 
 /* Responsive */
-@media (max-width: 600px) {
-  .container {
-    margin: 20px;
-    padding: 20px;
-  }
+@media (max-width:600px){
 
-  .container h2 {
-    font-size: 1.5rem;
-  }
+.container{
+    margin:15px;
+    padding:18px;
+}
+
+.container h2{
+    font-size:22px;
+}
+
+form input,
+form select,
+form button{
+    height:44px;
+    font-size:14px;
+}
+
+.btn.back{
+    width:100%;
+}
+}
+.dark form input,
+.dark form select{
+    background:#1e293b;
+    color:#f8fafc;
+    border:1px solid #475569;
+}
+
+.dark form input::placeholder{
+    color:#94a3b8;
+}
+
+.dark form select option{
+    background:#1e293b;
+    color:#fff;
+}
+
+.dark .container{
+    background:var(--color-surface);
+}
+
+.dark form label,
+.dark h2,
+.dark strong{
+    color:var(--color-text-primary);
+}
+
+.dark form div p{
+    color:var(--color-text-secondary);
 }

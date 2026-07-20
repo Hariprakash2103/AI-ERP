@@ -1,65 +1,462 @@
-<div class="dashboard-wrapper">
-   <div class="header">
-    <h2>Dashboard</h2>
-    <div class="header-buttons">
-      <!-- <button [routerLink]="['/challans']" class="btn secondary">Challans List</button>
-      <button [routerLink]="['/quotations']" class="btn secondary">Quotations List</button> -->
-      <button [routerLink]="['/supplier-list']" class="btn secondary">Suppliers List</button>
-      <button [routerLink]="['/wasted-items']" class="btn secondary">Wasted Items</button>
-      <!-- <button [routerLink]="['/used-items']" class="btn secondary">Used Items</button> -->
-      <button [routerLink]="['/products']" class="btn secondary">Products</button>
-      <button [routerLink]="['/invoices']" class="btn secondary">Invoices</button>
-      <button [routerLink]="['/purchases']" class="btn secondary">Purchases</button>
+<div class="dashboard-root">
+
+  <!-- ========== HEADER ========== -->
+  <div class="dash-header">
+    <div class="dash-header-left">
+      <div class="dash-title-row">
+        <div class="live-dot-wrap">
+          <span class="live-dot"></span>
+          <span class="live-label">LIVE</span>
+        </div>
+        <h1 class="dash-title">Command Center</h1>
+      </div>
+      <p class="dash-subtitle">
+        Real-time inventory &amp; business intelligence
+        <span class="last-updated">· Updated {{ lastUpdated | date:'HH:mm:ss' }}</span>
+      </p>
+    </div>
+
+    <div class="dash-header-right">
+      <!-- Date Range Tabs -->
+      <div class="date-tabs">
+        <button *ngFor="let r of dateRangeOptions"
+          (click)="setDateRange(r)"
+          [class.active]="dateRange === r"
+          class="date-tab">
+          {{ r | titlecase }}
+        </button>
+      </div>
+
+      <!-- Refresh -->
+      <button (click)="manualRefresh()" class="icon-btn" [class.spinning]="refreshing" title="Refresh">
+        <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4"></lucide-icon>
+      </button>
+
+      <!-- Export -->
+      <div class="relative">
+        <button (click)="toggleExportMenu()" class="export-btn">
+          <lucide-icon [img]="icons.Download" class="w-4 h-4"></lucide-icon>
+          Export
+        </button>
+        <div *ngIf="showExportMenu" class="export-menu">
+          <button (click)="exportToPDF()" class="export-option">
+            <div class="export-icon pdf"><lucide-icon [img]="icons.FileText" class="w-4 h-4"></lucide-icon></div>
+            PDF Report
+          </button>
+          <button (click)="exportToCSV()" class="export-option">
+            <div class="export-icon csv"><lucide-icon [img]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon></div>
+            CSV Export
+          </button>
+        </div>
+      </div>
     </div>
   </div>
-  <h1 class="title">📊 Profit Dashboard</h1>
 
-  <!-- Loading -->
-  <div *ngIf="loading" class="loading">
-    Loading profit data...
-  </div>
-
-  <!-- Error -->
-  <div *ngIf="error" class="error">
+  <!-- Error Banner -->
+  <div *ngIf="error" class="error-banner">
+    <lucide-icon [img]="icons.AlertTriangle" class="w-4 h-4"></lucide-icon>
     {{ error }}
   </div>
 
-  <!-- Cards -->
-  <div class="cards" *ngIf="!loading && !error">
+  <!-- ========== KPI CARDS ========== -->
+  <div class="kpi-grid">
 
-    <div class="card sales">
-      <h3>Total Sales</h3>
-      <p>{{ totalSales | currency:'INR' }}</p>
+    <!-- Revenue -->
+    <div class="kpi-card kpi-revenue" [class.loading-shimmer]="loading">
+      <div class="kpi-glow glow-purple"></div>
+      <div class="kpi-top">
+        <div class="kpi-icon icon-purple">
+          <lucide-icon [img]="icons.TrendingUp" class="w-5 h-5"></lucide-icon>
+        </div>
+        <span class="kpi-badge badge-live">
+          <span class="badge-dot"></span>Live
+        </span>
+      </div>
+      <div class="kpi-value">{{ formatCurrency(totalSales) }}</div>
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-sub">
+        <lucide-icon [img]="icons.ArrowUpRight" class="w-3 h-3 text-emerald-400"></lucide-icon>
+        <span class="text-emerald-400">{{ totalInvoices }} invoices</span>
+        <span class="kpi-period">this {{ dateRange }}</span>
+      </div>
     </div>
 
-    <div class="card purchase">
-      <h3>Total Purchase</h3>
-      <p>{{ totalPurchase | currency:'INR' }}</p>
+    <!-- COGS -->
+    <div class="kpi-card kpi-cost" [class.loading-shimmer]="loading">
+      <div class="kpi-glow glow-cyan"></div>
+      <div class="kpi-top">
+        <div class="kpi-icon icon-cyan">
+          <lucide-icon [img]="icons.ShoppingBag" class="w-5 h-5"></lucide-icon>
+        </div>
+        <span class="kpi-badge badge-info">Cost of Goods</span>
+      </div>
+      <div class="kpi-value">{{ formatCurrency(totalPurchase) }}</div>
+      <div class="kpi-label">Total Cost</div>
+      <div class="kpi-sub">
+        <lucide-icon [img]="icons.ShoppingCart" class="w-3 h-3 text-cyan-400"></lucide-icon>
+        <span class="text-cyan-400">{{ totalPurchases }} purchases</span>
+        <span class="kpi-period">recorded</span>
+      </div>
     </div>
 
-    <div class="card profit" [ngClass]="{ 'loss': profit < 0 }">
-      <h3>Net Profit</h3>
-      <p>{{ profit | currency:'INR' }}</p>
+    <!-- Net Profit -->
+    <div class="kpi-card" [class.kpi-profit]="profit >= 0" [class.kpi-loss]="profit < 0" [class.loading-shimmer]="loading">
+      <div class="kpi-glow" [class.glow-green]="profit >= 0" [class.glow-red]="profit < 0"></div>
+      <div class="kpi-top">
+        <div class="kpi-icon" [class.icon-green]="profit >= 0" [class.icon-red]="profit < 0">
+          <lucide-icon [img]="icons.Wallet" class="w-5 h-5"></lucide-icon>
+        </div>
+        <span class="kpi-margin-badge" [class.positive]="profit >= 0" [class.negative]="profit < 0">
+          {{ profitMargin | number:'1.1-1' }}% margin
+        </span>
+      </div>
+      <div class="kpi-value" [class.profit-positive]="profit >= 0" [class.profit-negative]="profit < 0">
+        {{ formatCurrency(profit) }}
+      </div>
+      <div class="kpi-label">Net Profit</div>
+      <div class="kpi-sub">
+        <lucide-icon [name]="profit >= 0 ? icons.TrendingUp : icons.TrendingDown" class="w-3 h-3"
+          [class.text-emerald-400]="profit >= 0" [class.text-red-400]="profit < 0"></lucide-icon>
+        <span [class.text-emerald-400]="profit >= 0" [class.text-red-400]="profit < 0">
+          {{ profit >= 0 ? 'Profitable' : 'Net Loss' }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Pending Amount (now all-time, not scoped to dateRange) -->
+    <div class="kpi-card kpi-pending" [class.loading-shimmer]="loading">
+      <div class="kpi-glow glow-red"></div>
+      <div class="kpi-top">
+        <div class="kpi-icon icon-red">
+          <lucide-icon [img]="icons.Clock" class="w-5 h-5"></lucide-icon>
+        </div>
+        <span *ngIf="pendingInvoicesCount > 0" class="kpi-badge badge-warn">
+          <lucide-icon [img]="icons.AlertTriangle" class="w-3 h-3"></lucide-icon>
+          {{ pendingInvoicesCount }} unpaid
+        </span>
+        <span *ngIf="pendingInvoicesCount === 0" class="kpi-badge badge-live">
+          <span class="badge-dot"></span>All clear
+        </span>
+      </div>
+      <div class="kpi-value">{{ formatCurrency(totalPending) }}</div>
+      <div class="kpi-label">Pending Amount</div>
+      <div class="kpi-sub">
+        <lucide-icon [img]="icons.Receipt" class="w-3 h-3 text-red-400"></lucide-icon>
+        <span class="text-red-400">{{ pendingInvoicesCount }} invoice{{ pendingInvoicesCount !== 1 ? 's' : '' }}</span>
+        <span class="kpi-period">all-time, awaiting payment</span>
+      </div>
+    </div>
+
+    <!-- Products -->
+    <div class="kpi-card kpi-products" [class.loading-shimmer]="loading">
+      <div class="kpi-glow glow-amber"></div>
+      <div class="kpi-top">
+        <div class="kpi-icon icon-amber">
+          <lucide-icon [img]="icons.Box" class="w-5 h-5"></lucide-icon>
+        </div>
+        <span *ngIf="lowStockProducts.length > 0" class="kpi-badge badge-warn">
+          <lucide-icon [img]="icons.AlertTriangle" class="w-3 h-3"></lucide-icon>
+          {{ lowStockProducts.length }} low stock
+        </span>
+      </div>
+      <div class="kpi-value">{{ totalProducts }}</div>
+      <div class="kpi-label">Products</div>
+      <div class="kpi-sub">
+        <lucide-icon [img]="icons.Truck" class="w-3 h-3 text-amber-400"></lucide-icon>
+        <span class="text-amber-400">{{ totalSuppliers }} suppliers</span>
+        <span class="kpi-period">active</span>
+      </div>
     </div>
 
   </div>
 
-  <!-- Summary -->
-  <div class="summary-box" *ngIf="!loading && !error">
+  <!-- ========== MAIN GRID ========== -->
+  <div class="main-grid">
 
-    <h2>Business Summary</h2>
+    <!-- LEFT COLUMN -->
+    <div class="left-col">
 
-    <p>
-      Your business is currently running at
-      <span [ngClass]="{ 'profit-text': profit >= 0, 'loss-text': profit < 0 }">
-        {{ profit >= 0 ? 'PROFIT' : 'LOSS' }}
-      </span>
-    </p>
+      <!-- Revenue Chart -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-purple">
+              <lucide-icon [img]="icons.Activity" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Revenue vs Cost</h3>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-dot" style="background:#818CF8"></span>
+            <span class="legend-text">Revenue</span>
+            <span class="legend-dot" style="background:#06B6D4"></span>
+            <span class="legend-text">Cost</span>
+          </div>
+        </div>
+        <div class="chart-wrap" *ngIf="!loading && areaChartData.labels && areaChartData.labels.length > 0">
+          <canvas baseChart [data]="areaChartData" [options]="areaChartOptions" type="line"></canvas>
+        </div>
+        <div *ngIf="!loading && (!areaChartData.labels || areaChartData.labels.length === 0)" class="empty-chart">
+          <lucide-icon [img]="icons.BarChart2" class="w-10 h-10 text-slate-600"></lucide-icon>
+          <p>No sales data for this period</p>
+        </div>
+        <div *ngIf="loading" class="chart-skeleton"></div>
+      </div>
 
-    <h3 class="final">
-      Final Profit: {{ profit | currency:'INR' }}
-    </h3>
+      <!-- Top Products Bar Chart -->
+      <div class="card chart-card" *ngIf="!loading && productAnalysis.length > 0">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-cyan">
+              <lucide-icon [img]="icons.BarChart2" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Top Products by Profit</h3>
+          </div>
+        </div>
+        <div class="chart-wrap-sm">
+          <canvas baseChart [data]="barChartData" [options]="barChartOptions" type="bar"></canvas>
+        </div>
+      </div>
 
+      <!-- Category Breakdown -->
+      <div class="card" *ngIf="!loading && categoryAnalysis.length > 0">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-amber">
+              <lucide-icon [img]="icons.Tag" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Category Breakdown</h3>
+          </div>
+        </div>
+        <div class="cat-list">
+          <div *ngFor="let cat of categoryAnalysis; let i = index" class="cat-row">
+            <div class="cat-info">
+              <div class="cat-rank">{{ i + 1 }}</div>
+              <span class="cat-name">{{ cat.name }}</span>
+              <span class="cat-profit">{{ formatCurrency(cat.profit) }}</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill"
+                [style.width.%]="profit > 0 ? (cat.profit / profit) * 100 : 0"
+                [style.background]="'hsl(' + (240 - i*40) + ',70%,60%)'">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NEW: Pending Aging -->
+      <div class="card" *ngIf="!loading && totalPending > 0">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-red">
+              <lucide-icon [img]="icons.Clock" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Pending Aging</h3>
+          </div>
+        </div>
+        <div class="cat-list">
+          <div class="cat-row">
+            <div class="cat-info">
+              <span class="cat-name">0–30 days</span>
+              <span class="cat-profit">{{ formatCurrency(pendingAging.current) }}</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill"
+                [style.width.%]="totalPending > 0 ? (pendingAging.current / totalPending) * 100 : 0"
+                style="background:#34D399"></div>
+            </div>
+          </div>
+          <div class="cat-row">
+            <div class="cat-info">
+              <span class="cat-name">31–60 days</span>
+              <span class="cat-profit">{{ formatCurrency(pendingAging.d30) }}</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill"
+                [style.width.%]="totalPending > 0 ? (pendingAging.d30 / totalPending) * 100 : 0"
+                style="background:#FBBF24"></div>
+            </div>
+          </div>
+          <div class="cat-row">
+            <div class="cat-info">
+              <span class="cat-name">61–90 days</span>
+              <span class="cat-profit">{{ formatCurrency(pendingAging.d60) }}</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill"
+                [style.width.%]="totalPending > 0 ? (pendingAging.d60 / totalPending) * 100 : 0"
+                style="background:#FB923C"></div>
+            </div>
+          </div>
+          <div class="cat-row">
+            <div class="cat-info">
+              <span class="cat-name">90+ days</span>
+              <span class="cat-profit">{{ formatCurrency(pendingAging.d90plus) }}</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill"
+                [style.width.%]="totalPending > 0 ? (pendingAging.d90plus / totalPending) * 100 : 0"
+                style="background:#EF4444"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right-col">
+
+      <!-- Quick Actions -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-green">
+              <lucide-icon [img]="icons.Zap" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Quick Actions</h3>
+          </div>
+        </div>
+        <div class="quick-grid">
+          <a routerLink="/add-invoice" class="quick-btn">
+            <div class="quick-icon qicon-purple">
+              <lucide-icon [img]="icons.Plus" class="w-5 h-5"></lucide-icon>
+            </div>
+            <span>New Invoice</span>
+          </a>
+          <a routerLink="/add-purchase" class="quick-btn">
+            <div class="quick-icon qicon-cyan">
+              <lucide-icon [img]="icons.ShoppingCart" class="w-5 h-5"></lucide-icon>
+            </div>
+            <span>New Purchase</span>
+          </a>
+          <a routerLink="/add-product" class="quick-btn">
+            <div class="quick-icon qicon-amber">
+              <lucide-icon [img]="icons.Box" class="w-5 h-5"></lucide-icon>
+            </div>
+            <span>Add Product</span>
+          </a>
+          <a routerLink="/quotations/new" class="quick-btn">
+            <div class="quick-icon qicon-green">
+              <lucide-icon [img]="icons.FileText" class="w-5 h-5"></lucide-icon>
+            </div>
+            <span>Quotation</span>
+          </a>
+          <a routerLink="/challans/new" class="quick-btn">
+            <div class="quick-icon qicon-pink">
+              <lucide-icon [img]="icons.Receipt" class="w-5 h-5"></lucide-icon>
+            </div>
+            <span>Challan</span>
+          </a>
+          <a routerLink="/barcode" class="quick-btn">
+            <div class="quick-icon qicon-slate">
+              <lucide-icon [img]="icons.Eye" class="w-5 h-5"></lucide-icon>
+            </div>
+            <span>Barcodes</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Low Stock Alerts -->
+      <div class="card" *ngIf="!loading && lowStockProducts.length > 0">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-red">
+              <lucide-icon [img]="icons.AlertTriangle" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Low Stock Alerts</h3>
+          </div>
+          <span class="alert-count">{{ lowStockProducts.length }}</span>
+        </div>
+        <div class="alert-list">
+          <div *ngFor="let p of lowStockProducts" class="alert-row">
+            <div class="alert-icon">
+              <lucide-icon [img]="icons.Box" class="w-4 h-4"></lucide-icon>
+            </div>
+            <div class="alert-info">
+              <span class="alert-name">{{ p.name || p.itemName || 'Product' }}</span>
+              <span class="alert-cat">{{ p.category || 'General' }}</span>
+            </div>
+            <div class="alert-qty" [class.qty-zero]="(p.quantity ?? p.qty ?? p.stock ?? 0) === 0">
+              {{ p.quantity ?? p.qty ?? p.stock ?? 0 }} left
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Customers (ranked by revenue; pending is all-time) -->
+      <div class="card" *ngIf="!loading && customerAnalysis.length > 0">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-green">
+              <lucide-icon [img]="icons.Users" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Top Customers</h3>
+          </div>
+        </div>
+        <div class="cust-list">
+          <div *ngFor="let c of customerAnalysis; let i = index" class="cust-row">
+            <div class="cust-avatar" [style.background]="'hsl(' + (i * 60) + ',60%,55%)'">
+              {{ (c.name || '?')[0].toUpperCase() }}
+            </div>
+            <div class="cust-info">
+              <span class="cust-name">{{ c.name }}</span>
+              <span class="cust-meta">{{ c.count }} invoice{{ c.count !== 1 ? 's' : '' }}</span>
+              <span *ngIf="c.pending > 0" class="cust-pending">
+                {{ formatCurrency(c.pending) }} pending
+                <ng-container *ngIf="c.oldestDueDate">· since {{ c.oldestDueDate | date:'d MMM' }}</ng-container>
+              </span>
+            </div>
+            <div class="cust-value">{{ formatCurrency(c.revenue) }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Activity Feed -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="card-icon icon-purple">
+              <lucide-icon [img]="icons.Activity" class="w-4 h-4"></lucide-icon>
+            </div>
+            <h3 class="card-title">Live Activity</h3>
+          </div>
+          <div class="live-pulse">
+            <span class="live-dot-sm"></span>Live
+          </div>
+        </div>
+        <div *ngIf="loading" class="activity-skeleton">
+          <div *ngFor="let i of [1,2,3,4,5]" class="skel-row">
+            <div class="skel-icon"></div>
+            <div class="skel-lines">
+              <div class="skel-line skel-lg"></div>
+              <div class="skel-line skel-sm"></div>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="!loading" class="activity-list">
+          <div *ngFor="let act of activityFeed" class="activity-row">
+            <div class="act-icon" [ngClass]="act.bg">
+              <lucide-icon [name]="act.type === 'invoice' ? icons.Receipt : icons.ShoppingCart"
+                class="w-4 h-4" [ngClass]="act.color"></lucide-icon>
+            </div>
+            <div class="act-info">
+              <span class="act-title">{{ act.title }}</span>
+              <span class="act-time">{{ timeAgo(act.time) }}</span>
+            </div>
+            <div class="act-right">
+              <span class="act-amount">{{ formatCurrency(act.amount) }}</span>
+              <span class="act-status" [ngClass]="getStatusColor(act.status)">{{ act.status }}</span>
+            </div>
+          </div>
+          <div *ngIf="activityFeed.length === 0" class="empty-activity">
+            <lucide-icon [img]="icons.CheckCircle" class="w-8 h-8 text-slate-600"></lucide-icon>
+            <p>No recent activity</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
   </div>
 
 </div>

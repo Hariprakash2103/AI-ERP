@@ -1,219 +1,1112 @@
-/* Container */
-.challan-form {
-  max-width: 800px;
-  margin: 20px auto;
-  padding: 25px;
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  font-family: 'Segoe UI', sans-serif;
+/* ==========================================
+   GLOBAL
+========================================== */
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Poppins',sans-serif;
 }
 
-/* Title */
-.form-title {
-  font-size: 1.6rem;
-  font-weight: 600;
-  margin-bottom: 20px;
-  color: #333;
-  text-align: center;
+/* ==========================================
+   CONTAINER
+========================================== */
+
+.challan-form{
+
+    max-width:900px;
+
+    width:100%;
+
+    margin:30px auto;
+
+    padding:30px;
+
+    background:var(--color-surface);
+
+    color:var(--color-text-primary);
+
+    border:1px solid var(--color-border);
+
+    border-radius:18px;
+
+    box-shadow:var(--shadow-soft);
+
 }
 
-/* Groups */
-.form-group {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 15px;
+/* ==========================================
+   TITLE
+========================================== */
+
+.form-title{
+
+    font-size:28px;
+
+    font-weight:700;
+
+    color:var(--color-text-primary);
+
+    margin-bottom:25px;
+
+    text-align:center;
+
 }
 
-label {
-  font-weight: 500;
-  margin-bottom: 6px;
-  color: #444;
+/* ==========================================
+   FORM GROUP
+========================================== */
+
+.form-group{
+
+    display:flex;
+
+    flex-direction:column;
+
+    margin-bottom:18px;
+
 }
 
-input {
-  padding: 10px;
-  border: 1px solid #dcdcdc;
-  border-radius: 8px;
-  font-size: 14px;
-  transition: border 0.2s ease;
-  width: 100%;
+.form-group label{
+
+    margin-bottom:8px;
+
+    font-size:15px;
+
+    font-weight:600;
+
+    color:var(--color-text-primary);
+
 }
 
-input:focus {
-  border-color: #007bff;
-  outline: none;
+/* ==========================================
+   INPUTS
+========================================== */
+
+.form-group input,
+.form-group select,
+.items-table input,
+.items-table select{
+
+    width:100%;
+
+    min-height:46px;
+
+    padding:12px 15px;
+
+    border-radius:12px;
+
+    border:1.5px solid var(--color-border);
+
+    background:var(--color-surface);
+
+    color:var(--color-text-primary);
+
+    font-size:15px;
+
+    transition:.25s;
+
+    appearance:none;
+
+    -webkit-appearance:none;
+
 }
 
-/* Fieldsets */
-.form-section {
-  border: 1px solid #eee;
-  border-radius: 10px;
-  padding: 15px;
-  margin-bottom: 20px;
+.form-group input::placeholder,
+.items-table input::placeholder{
+
+    color:var(--color-text-secondary);
+
 }
 
-legend {
-  font-weight: 600;
-  color: #007bff;
+.form-group input:hover,
+.form-group select:hover,
+.items-table input:hover,
+.items-table select:hover{
+
+    border-color:var(--color-primary);
+
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.items-table input:focus,
+.items-table select:focus{
+
+    outline:none;
+
+    border-color:var(--color-primary);
+
+    box-shadow:0 0 0 4px rgba(99,102,241,.15);
+
+}
+
+.form-group input::placeholder{
+
+    color:var(--color-text-secondary);
+
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.items-table input:focus{
+
+    outline:none;
+
+    border-color:var(--color-primary);
+
+    box-shadow:0 0 0 4px rgba(99,102,241,.15);
+
+}
+
+/* ==========================================
+   SECTION
+========================================== */
+
+.form-section{
+
+    border:1px solid var(--color-border);
+
+    border-radius:14px;
+
+    padding:20px;
+
+    margin-bottom:25px;
+
+    background:var(--color-surface);
+
+}
+
+.form-section legend{
+
+    padding:0 10px;
+
+    font-size:16px;
+
+    font-weight:700;
+
+    color:var(--color-primary);
+
+}
+
+/* ==========================================
+   TABLE
+========================================== */
+
+.table-responsive{
+
+    overflow-x:auto;
+
+    border-radius:12px;
+
+}
+
+.items-table{
+
+    width:100%;
+
+    min-width:650px;
+
+    border-collapse:collapse;
+
+    background:var(--color-surface);
+
+}
+
+.items-table thead{
+
+    background:linear-gradient(135deg,var(--color-primary),var(--color-accent));
+
+    color:#fff;
+
+}
+
+.items-table th{
+
+    padding:14px;
+
+    text-align:center;
+
+    font-size:14px;
+
+}
+
+.items-table td{
+
+    padding:12px;
+
+    text-align:center;
+
+    border-bottom:1px solid var(--color-border);
+
+    color:var(--color-text-primary);
+
+}
+
+.items-table tbody tr{
+
+    transition:.3s;
+
+}
+
+.items-table tbody tr:hover{
+
+    background:rgba(99,102,241,.08);
+
+}
+
+/* ==========================================
+   BUTTONS
+========================================== */
+
+button{
+
+    cursor:pointer;
+
+    border:none;
+
+    border-radius:10px;
+
+    padding:10px 18px;
+
+    font-size:14px;
+
+    font-weight:600;
+
+    transition:.3s;
+
+}
+
+button:hover{
+
+    transform:translateY(-2px);
+
+}
+
+/* Primary */
+
+.btn-primary{
+
+    background:linear-gradient(135deg,#6366f1,#2563eb);
+
+    color:#fff;
+
+}
+
+.btn-primary:hover{
+
+    box-shadow:0 8px 20px rgba(99,102,241,.35);
+
+}
+
+/* Secondary */
+
+.btn-secondary{
+
+    background:#6b7280;
+
+    color:#fff;
+
+}
+
+.btn-secondary:hover{
+
+    background:#4b5563;
+
+}
+
+/* Danger */
+
+.btn-danger{
+
+    background:#ef4444;
+
+    color:#fff;
+
+}
+
+.btn-danger:hover{
+
+    background:#dc2626;
+
+}
+
+/* Light */
+
+.btn-light{
+
+    background:var(--color-surface);
+
+    color:var(--color-text-primary);
+
+    border:1px solid var(--color-border);
+
+}
+
+.btn-light:hover{
+
+    background:rgba(99,102,241,.08);
+
+}
+
+/* Back */
+
+.btn.back{
+
+    background:#22c55e;
+
+    color:#fff;
+
+}
+
+.btn.back:hover{
+
+    background:#16a34a;
+
+}
+
+/* ==========================================
+   ACTIONS
+========================================== */
+
+.form-actions{
+
+    display:flex;
+
+    justify-content:flex-end;
+
+    gap:12px;
+
+    flex-wrap:wrap;
+
+    margin-top:20px;
+
+}
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+.dark .challan-form{
+
+    background:var(--color-surface);
+
+}
+
+.dark .form-section{
+
+    background:var(--color-surface);
+
+}
+
+.dark input,
+.dark select{
+
+    background:#1f2937;
+
+    color:#f8fafc;
+
+    border:1px solid #475569;
+
+}
+
+.dark input::placeholder{
+
+    color:#94a3b8;
+
+}
+
+.dark select option{
+
+    background:#1f2937;
+
+    color:#fff;
+
+}
+
+.dark .items-table{
+
+    background:var(--color-surface);
+
+}
+
+.dark .items-table td{
+
+    color:var(--color-text-primary);
+
+}
+
+.dark .items-table tbody tr:hover{
+
+    background:rgba(99,102,241,.15);
+
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+/* =====================================================
+   TABLET RESPONSIVE (768px and below)
+===================================================== */
+
+@media (max-width:768px){
+
+/* Form */
+
+.challan-form{
+    width:100%;
+    max-width:100%;
+    margin:8px auto;
+    padding:12px;
+    background:var(--color-surface);
+    border-radius:12px;
+    box-sizing:border-box;
+}
+/* Heading */
+
+.form-title{
+
+    font-size:22px;
+
+    margin-bottom:20px;
+
+}
+
+/* Labels */
+
+.form-group label{
+
+    font-size:14px;
+
+    margin-bottom:6px;
+
+}
+
+/* Inputs */
+
+.form-group input,
+.form-group select{
+
+    width:100%;
+
+    height:50px;
+
+    font-size:16px;
+
+    padding:0 15px;
+
+}
+
+/* Section */
+
+.form-section{
+
+    padding:15px;
+
 }
 
 /* Table */
-.table-responsive {
-  overflow-x: auto;
+
+.table-responsive{
+
+    overflow-x:visible;
+
 }
 
-.items-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 10px;
+.items-table{
+
+    width:100%;
+
+    min-width:100%;
+
 }
 
-.items-table th,
-.items-table td {
-  padding: 10px;
-  text-align: left;
-  border-bottom: 1px solid #eee;
+/* Hide header */
+
+.items-table thead{
+
+    display:none;
+
 }
 
-.items-table th {
-  background: #f8f9fa;
-  font-weight: 600;
+/* Convert table into cards */
+
+.items-table,
+.items-table tbody,
+.items-table tr,
+.items-table td{
+
+    display:block;
+
+    width:100%;
+
+}
+
+.items-table tr{
+
+    background:var(--color-surface);
+
+    border:1px solid var(--color-border);
+
+    border-radius:12px;
+
+    padding:15px;
+
+    margin-bottom:18px;
+
+    box-shadow:0 3px 10px rgba(0,0,0,.05);
+
+}
+
+.items-table td{
+
+    border:none;
+
+    text-align:left;
+
+    padding:8px 0;
+
+}
+
+/* Show labels */
+
+.items-table td::before{
+
+    content:attr(data-label);
+
+    display:block;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    color:var(--color-text-secondary);
+
+    margin-bottom:6px;
+
+}
+
+/* Inputs inside table */
+
+.items-table input,
+.items-table select{
+
+    width:100%;
+
+    height:48px;
+
 }
 
 /* Buttons */
-button {
-  cursor: pointer;
-  font-size: 14px;
-  border: none;
-  border-radius: 8px;
-  padding: 8px 14px;
-  transition: all 0.2s;
+
+button{
+
+    width:100%;
+
+    min-height:48px;
+
+    font-size:15px;
+
 }
 
-.btn-primary {
-  background: #007bff;
-  color: #fff;
+.btn.back{
+
+    width:auto;
+
 }
 
-.btn-primary:hover {
-  background: #0069d9;
+/* Form buttons */
+
+.form-actions{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:12px;
+
+    position:sticky;
+
+    bottom:0;
+
+    padding-top:15px;
+
+    background:var(--color-surface);
+
 }
 
-.btn-secondary {
-  background: #6c757d;
-  color: #fff;
-  margin-top: 8px;
 }
 
-.btn-secondary:hover {
-  background: #5a6268;
+/* =====================================================
+   SMALL MOBILE (480px and below)
+===================================================== */
+
+@media (max-width:480px){
+
+.challan-form{
+
+    width:calc(100% - 16px);
+
+    margin:8px auto;
+
+    padding:15px;
+
+    border-radius:12px;
+
 }
 
-.btn-danger {
-  background: #dc3545;
-  color: #fff;
+/* Heading */
+
+.form-title{
+
+    font-size:20px;
+
 }
 
-.btn-danger:hover {
-  background: #c82333;
+/* Labels */
+
+.form-group label{
+
+    font-size:13px;
+
 }
 
-.btn-light {
-  background: #f8f9fa;
-  color: #333;
-  border: 1px solid #ddd;
+/* Inputs */
+
+.form-group input,
+.form-group select{
+
+    height:46px;
+
+    padding:0 12px;
+
+    font-size:14px;
+
 }
 
-.btn-light:hover {
-  background: #e2e6ea;
+/* Section */
+
+.form-section{
+
+    padding:12px;
+
 }
 
-/* Actions */
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
+/* Table cards */
+
+.items-table tr{
+
+    padding:12px;
+
+    border-radius:10px;
+
 }
 
+.items-table td{
 
-.btn.back {
-  background-color: #4CAF50; /* fresh green */
-  color: white;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: inline-block;
-  text-decoration: none; /* in case routerLink renders as <a> */
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    padding:6px 0;
+
+    font-size:13px;
+
 }
 
-.btn.back:hover {
-  background-color: #45a049; /* darker green on hover */
-  transform: translateY(-2px);
-  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.15);
+.items-table td::before{
+
+    font-size:12px;
+
 }
 
-.btn.back:active {
-  transform: translateY(0px);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
+/* Table Inputs */
+
+.items-table input,
+.items-table select{
+
+    height:44px;
+
+    font-size:14px;
+
 }
 
-.btn.back:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(72, 239, 128, 0.5);
+/* Buttons */
+
+button{
+
+    width:100%;
+
+    font-size:14px;
+
+    min-height:46px;
+
+    padding:10px;
+
 }
 
-/* Mobile Responsive */
-@media (max-width: 600px) {
-  .challan-form {
-    padding: 15px;
-    margin: 10px;
-  }
+.btn.back{
 
-  .form-title {
-    font-size: 1.3rem;
-  }
+    width:100%;
 
-  .form-group {
-    margin-bottom: 12px;
-  }
+}
 
-  label {
-    font-size: 13px;
-  }
+/* Form Actions */
 
-  input {
-    font-size: 13px;
-    padding: 8px;
-  }
+.form-actions{
 
-  .items-table th,
-  .items-table td {
-    padding: 6px;
-    font-size: 12px;
-  }
+    display:flex;
 
-  /* Make table scrollable nicely */
-  .table-responsive {
-    border: 1px solid #ddd;
-    border-radius: 8px;
-  }
+    flex-direction:column;
 
-  button {
-    font-size: 13px;
-    padding: 8px 12px;
-    width: 100%; /* stack buttons */
-  }
+    gap:12px;
 
-  .form-actions {
-    flex-direction: column;
-    gap: 8px;
-    align-items: stretch;
-  }
+    margin-top:25px;
+
+    position:static;
+
+    padding:0;
+
+}
+
+.form-actions button{
+
+    width:100%;
+
+    height:48px;
+
+}
+
+}
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width:480px){
+
+/* ===========================
+   FORM
+=========================== */
+
+.challan-form{
+    margin:10px;
+    padding:16px;
+    border-radius:14px;
+}
+
+.form-title{
+    font-size:20px;
+}
+
+.form-group label{
+    font-size:13px;
+}
+
+.form-group input,
+.form-group select{
+    width:100%;
+    height:42px;
+    padding:0 12px;
+    font-size:13px;
+}
+
+/* ===========================
+   TABLE -> CARD LAYOUT
+=========================== */
+
+.items-table,
+.items-table thead,
+.items-table tbody,
+.items-table tr,
+.items-table td{
+    display:block;
+    width:100%;
+}
+
+.items-table thead{
+    display:none;
+}
+
+.items-table tr{
+    background:var(--color-surface);
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    padding:14px;
+    margin-bottom:16px;
+    box-shadow:var(--shadow-soft);
+}
+
+.items-table td{
+    border:none;
+    padding:0;
+    margin-bottom:14px;
+}
+
+/* Show labels only on mobile */
+
+.mobile-label{
+    display:block;
+    font-size:13px;
+    font-weight:600;
+    color:var(--color-text-secondary);
+    margin-bottom:6px;
+}
+.mobile-title{
+    display:none;
+    font-size:13px;
+    font-weight:600;
+    margin-bottom:6px;
+}
+/* Inputs inside table */
+
+.table-input,
+.items-table input{
+    width:100%;
+    height:42px;
+    padding:0 12px;
+    border-radius:8px;
+}
+
+/* Remove button */
+
+.action-cell{
+    margin-top:10px;
+}
+
+.remove-btn{
+    width:100%;
+    height:44px;
+}
+
+/* Add Item button */
+
+.add-item-btn{
+    width:100%;
+    height:46px;
+    margin-top:10px;
+}
+
+/* Bottom buttons */
+
+.form-actions{
+    flex-direction:column;
+    gap:10px;
+}
+
+.form-actions button{
+    width:100%;
+}
+
+/* Table wrapper */
+
+.table-responsive{
+    overflow-x:visible;
+    border:none;
+    padding:0;
+}
+
+/* General buttons */
+
+button{
+    width:100%;
+    padding:11px;
+    font-size:13px;
+}
+
+}
+@media(max-width:768px){
+
+.items-table thead{
+    display:none;
+}
+
+.items-table,
+.items-table tbody,
+.items-table tr,
+.items-table td{
+    display:block;
+    width:100%;
+}
+
+.items-table tr{
+    margin-bottom:18px;
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    padding:15px;
+}
+
+.items-table td{
+    border:none;
+    padding:0;
+    margin-bottom:12px;
+}
+
+.mobile-title{
+    display:block;
+}
+
+.items-table input{
+    width:100%;
+}
+
+.remove-btn{
+    width:100%;
+}
+
+}
+/* ==========================================
+   TABLE
+========================================== */
+
+.table-responsive{
+    overflow-x:auto;
+    border-radius:12px;
+}
+
+.items-table{
+    width:100%;
+    min-width:650px;
+    border-collapse:collapse;
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+.items-table thead{
+    background:linear-gradient(
+        135deg,
+        var(--color-primary),
+        var(--color-accent)
+    );
+}
+
+.items-table th{
+
+    background:transparent;
+
+    color:#ffffff;
+
+    padding:14px;
+
+    text-align:center;
+
+    font-size:15px;
+
+    font-weight:600;
+
+    white-space:nowrap;
+
+}
+
+.items-table td{
+
+    padding:12px;
+
+    text-align:center;
+
+    color:var(--color-text-primary);
+
+    border-bottom:1px solid var(--color-border);
+
+}
+
+.items-table tbody tr{
+
+    transition:.25s;
+
+}
+
+.items-table tbody tr:hover{
+
+    background:rgba(99,102,241,.08);
+
+}
+/* ==========================================
+   DARK MODE
+========================================== */
+
+.dark .challan-form{
+
+    background:var(--color-surface);
+
+    color:var(--color-text-primary);
+
+}
+
+/* Section */
+
+.dark .form-section{
+
+    background:var(--color-surface);
+
+    border-color:var(--color-border);
+
+}
+
+/* Labels */
+
+.dark label{
+
+    color:var(--color-text-primary);
+
+}
+
+/* Legend */
+
+.dark legend{
+
+    color:var(--color-primary);
+
+}
+
+/* Inputs */
+
+.dark input,
+.dark select{
+
+    background:#1f2937;
+
+    color:#f8fafc;
+
+    border:1px solid #475569;
+
+}
+
+.dark input::placeholder{
+
+    color:#94a3b8;
+
+}
+
+/* Table */
+
+.dark .items-table{
+
+    background:var(--color-surface);
+
+}
+
+.dark .items-table th{
+
+    color:#ffffff;
+
+}
+
+.dark .items-table td{
+
+    color:var(--color-text-primary);
+
+}
+
+.dark .items-table tbody tr:hover{
+
+    background:rgba(99,102,241,.15);
+
+}
+
+/* Select Options */
+
+.dark select option{
+
+    background:#1f2937;
+
+    color:white;
+
 }

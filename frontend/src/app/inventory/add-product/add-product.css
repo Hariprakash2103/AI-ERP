@@ -1,194 +1,405 @@
-/* Global Reset */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: 'Poppins', sans-serif;
+/* ===========================
+   THEME VARIABLES
+=========================== */
+
+:root {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --text: #222222;
+  --text-secondary: #666666;
+  --input-bg: #fafafa;
+  --border: #dddddd;
+  --shadow: 0 10px 25px rgba(0,0,0,0.06);
+}
+
+/* Automatic Dark Theme */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --input-bg: #334155;
+    --border: #475569;
+    --shadow: 0 10px 25px rgba(0,0,0,0.35);
+  }
+}
+
+/* ===========================
+   GLOBAL
+=========================== */
+
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+  font-family:'Poppins',sans-serif;
 }
 
 /* Wrapper */
-.add-product-wrapper {
-  max-width: 1100px;
-  margin: 30px auto;
-  padding: 15px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 25px;
-  justify-content: center;
+
+.add-product-wrapper{
+  max-width:1100px;
+  margin:30px auto;
+  padding:15px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:25px;
+  justify-content:center;
 }
 
-/* Card Base */
+/* Cards */
+
 .form-card,
-.barcode-card {
-  flex: 1;
-  min-width: 280px;
-  background: #ffffff;
-  padding: 25px 20px;
-  border-radius: 16px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
-  transition: all 0.3s ease;
+.barcode-card{
+  flex:1;
+  min-width:280px;
+  background:var(--card);
+  padding:25px 20px;
+  border-radius:16px;
+  box-shadow:var(--shadow);
+  border:1px solid var(--border);
+  transition:.3s;
 }
 
-/* Hover Effect */
 .form-card:hover,
-.barcode-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08);
+.barcode-card:hover{
+  transform:translateY(-4px);
+  box-shadow:0 18px 40px rgba(0,0,0,.15);
 }
 
-/* Headings */
-.form-card h2 {
-  margin-bottom: 20px;
-  color: #222;
-  font-size: 22px;
-  font-weight: 600;
+/* Heading */
+
+.form-card h2{
+  margin-bottom:20px;
+  color:var(--text);
+  font-size:22px;
+  font-weight:600;
 }
 
-.barcode-card h3 {
-  margin-bottom: 15px;
-  color: #222;
-  font-weight: 600;
+.barcode-card h3{
+  margin-bottom:15px;
+  color:var(--text);
 }
 
-/* Form Group */
-.form-group {
-  margin-bottom: 14px;
-  display: flex;
-  flex-direction: column;
+/* Form */
+
+.form-group{
+  display:flex;
+  flex-direction:column;
+  margin-bottom:14px;
 }
 
-/* Labels */
-.form-group label {
-  font-size: 13px;
-  font-weight: 500;
-  margin-bottom: 6px;
-  color: #666;
+.form-group label{
+  font-size:13px;
+  font-weight:500;
+  margin-bottom:6px;
+  color:var(--text-secondary);
 }
 
 /* Inputs */
+
 .form-group input,
-.form-group select {
-  padding: 11px 12px;
-  border-radius: 8px;
-  border: 1px solid #ddd;
-  font-size: 14px;
-  outline: none;
-  transition: all 0.25s ease;
-  background: #fafafa;
+.form-group select{
+
+  padding:11px 12px;
+
+  border-radius:8px;
+
+  border:1px solid var(--border);
+
+  font-size:14px;
+
+  background:var(--input-bg);
+
+  color:var(--text);
+
+  outline:none;
+
+  transition:.25s;
+
+}
+
+.form-group input::placeholder{
+  color:#9ca3af;
 }
 
 .form-group input:focus,
-.form-group select:focus {
-  border-color: #2575fc;
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(37, 117, 252, 0.15);
+.form-group select:focus{
+
+  border-color:#2575fc;
+
+  box-shadow:0 0 0 3px rgba(37,117,252,.18);
+
 }
 
 /* Buttons */
-.btn {
-  width: 100%;
-  padding: 12px;
-  border-radius: 10px;
-  border: none;
-  cursor: pointer;
-  font-weight: 500;
-  font-size: 14px;
-  transition: all 0.3s ease;
-  margin-top: 10px;
+
+.btn{
+
+  width:100%;
+
+  padding:12px;
+
+  border-radius:10px;
+
+  border:none;
+
+  cursor:pointer;
+
+  font-weight:500;
+
+  font-size:14px;
+
+  transition:.3s;
+
+  margin-top:10px;
+
 }
 
-/* Primary Button */
-.btn.primary {
-  background: linear-gradient(135deg, #6a11cb, #2575fc);
-  color: #fff;
+/* Primary */
+
+.btn.primary{
+
+  background:linear-gradient(135deg,#6a11cb,#2575fc);
+
+  color:white;
+
 }
 
-.btn.primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(106, 17, 203, 0.25);
+.btn.primary:hover{
+
+  transform:translateY(-2px);
+
+  box-shadow:0 8px 18px rgba(106,17,203,.3);
+
 }
 
-/* Secondary Button */
-.btn.secondary {
-  background: #f5f5f5;
-  color: #333;
-  border: 1px solid #ddd;
+/* Secondary */
+
+.btn.secondary{
+
+  background:var(--input-bg);
+
+  color:var(--text);
+
+  border:1px solid var(--border);
+
 }
 
-.btn.secondary:hover {
-  background: #e8e8e8;
+.btn.secondary:hover{
+
+  filter:brightness(0.96);
+
 }
 
-/* Back Button */
-.btn.back {
-  width: auto;
-  background-color: #22c55e;
-  color: #fff;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  margin-top: 15px;
-  display: inline-block;
+/* Back */
+
+.btn.back{
+
+  width:auto;
+
+  background:#22c55e;
+
+  color:white;
+
+  padding:10px 16px;
+
+  border-radius:8px;
+
 }
 
-.btn.back:hover {
-  background-color: #16a34a;
-  transform: translateY(-1px);
+.btn.back:hover{
+
+  background:#16a34a;
+
 }
 
-/* Barcode Section */
-.barcode-card {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
+/* Barcode */
+
+.barcode-card{
+
+  text-align:center;
+
 }
 
-.barcode-container {
-  display: inline-block;
-  padding: 12px;
-  border-radius: 10px;
-  background: #fafafa;
-  border: 1px dashed #ccc;
-  margin-bottom: 10px;
+.barcode-container{
+
+  display:inline-block;
+
+  padding:12px;
+
+  border-radius:10px;
+
+  background:var(--input-bg);
+
+  border:1px dashed var(--border);
+
+  margin-bottom:10px;
+
 }
 
-.barcode-label {
-  font-size: 13px;
-  color: #555;
-  margin-bottom: 6px;
+.barcode-label{
+
+  color:var(--text-secondary);
+
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
-  .add-product-wrapper {
-    flex-direction: column;
-    gap: 20px;
-  }
+/* Responsive */
 
-  .form-card,
-  .barcode-card {
-    padding: 20px 15px;
-  }
+@media(max-width:768px){
 
-  .btn {
-    font-size: 13px;
-    padding: 11px;
-  }
+.add-product-wrapper{
+
+  flex-direction:column;
+
 }
 
-/* Extra Small Devices */
-@media (max-width: 480px) {
-  .form-card h2 {
-    font-size: 18px;
-  }
+.form-card,
+.barcode-card{
 
-  .barcode-card h3 {
-    font-size: 16px;
-  }
+  width:100%;
 
-  .form-group input,
-  .form-group select {
-    font-size: 13px;
-    padding: 10px;
-  }
+}
+
+.btn{
+
+  font-size:13px;
+
+}
+
+}
+
+@media(max-width:480px){
+
+.form-card h2{
+
+  font-size:18px;
+
+}
+
+.barcode-card h3{
+
+  font-size:16px;
+
+}
+
+.form-group input,
+.form-group select{
+
+  font-size:13px;
+
+}
+
+.btn.back{
+
+  width:100%;
+
+}
+
+}
+/* ==========================================
+   FIX INPUTS & SELECTS FOR DARK THEME
+========================================== */
+
+.form-group input,
+.form-group select,
+input,
+select {
+    background: var(--input-bg) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+    -webkit-text-fill-color: var(--text) !important;
+}
+
+/* Placeholder */
+
+input::placeholder{
+    color:#94a3b8 !important;
+    opacity:1;
+}
+
+/* Dropdown options */
+
+select option{
+    background:#ffffff;
+    color:#222222;
+}
+
+/* Dark mode dropdown options */
+
+@media (prefers-color-scheme: dark){
+
+    select option{
+        background:#1e293b;
+        color:#ffffff;
+    }
+
+}
+
+/* Arrow color */
+
+select{
+    appearance:auto;
+}
+
+/* Radio Buttons */
+
+input[type="radio"]{
+    accent-color:#2563eb;
+    width:18px;
+    height:18px;
+    cursor:pointer;
+}
+
+/* Checkbox */
+
+input[type="checkbox"]{
+    accent-color:#2563eb;
+    width:18px;
+    height:18px;
+    cursor:pointer;
+}
+
+/* Number input */
+
+input[type="number"]{
+    color:var(--text) !important;
+}
+
+/* Date */
+
+input[type="date"]{
+    color:var(--text) !important;
+}
+
+/* Time */
+
+input[type="time"]{
+    color:var(--text) !important;
+}
+
+/* Disabled */
+
+input:disabled,
+select:disabled{
+
+    opacity:1;
+
+    background:#475569 !important;
+
+    color:#ffffff !important;
+
+}
+
+/* Focus */
+
+input:focus,
+select:focus{
+
+    border-color:#2563eb !important;
+
+    box-shadow:0 0 0 3px rgba(37,99,235,.2);
+
 }

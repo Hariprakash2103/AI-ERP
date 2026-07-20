@@ -5,7 +5,7 @@ import { InvoiceService } from '../invoice';
 import { ProductService } from '../../inventory/product';
 import { Router, RouterModule } from '@angular/router';
 import { ZXingScannerModule } from '@zxing/ngx-scanner';
-import { BarcodeFormat } from '@zxing/browser';
+import { BarcodeFormat } from '@zxing/library';
 
 @Component({
   selector: 'app-add-invoice',

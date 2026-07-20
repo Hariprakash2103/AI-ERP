@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +8,9 @@ import { HttpClient, HttpClientModule } from '@angular/common/http';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { NotoSansTamilBase64 } from "../../../assets/fonts/font-base64";
+import { environment } from '../../../environments/environment';
+import { LucideAngularModule, Plus, Download, Search, FileText, ChevronUp, ChevronDown, Trash2, Phone, Edit2, Check, X } from 'lucide-angular';
+import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-invoice-list',
@@ -17,13 +20,17 @@ import { NotoSansTamilBase64 } from "../../../assets/fonts/font-base64";
     RouterModule,
     FormsModule,
     NgxPaginationModule,
-    HttpClientModule
+    HttpClientModule,
+    // Icons for this component are registered globally in app.config.ts
+    // (see LUCIDE_ICONS provider there).
+    LucideAngularModule
   ],
   templateUrl: './invoice-list.html',
   styleUrls: ['./invoice-list.css'],
   encapsulation: ViewEncapsulation.None
 })
 export class InvoiceListComponent implements OnInit {
+  readonly icons = { Plus, Download, Search, FileText, ChevronUp, ChevronDown, Trash2, Phone, Edit2, Check, X };
 
   invoices: any[] = [];
   filteredInvoices: any[] = [];
@@ -31,36 +38,42 @@ export class InvoiceListComponent implements OnInit {
   // Filters
   searchTerm: string = '';
   statusFilter: string = 'all';
-  selectedRange: string = 'thisMonth';
+  selectedRange: string = 'all';
   customStart: string = '';
   customEnd: string = '';
 
   invoiceDate: string = '';
   invoiceCounterKey = 'invoiceCounter';
 
-  // Pagination
+  // Density & Pagination
   page: number = 1;
   itemsPerPage: number = 5;
+  densitySelection: string = 'compact';
+  density: 'compact' | 'normal' | 'spacious' = 'compact';
 
   // Totals
   totalCount: number = 0;
   totalAmount: number = 0;
+  paidCount: number = 0;
+  pendingCount: number = 0;
 
   // Sorting
   sortField: string = '';
   sortDirection: string = 'asc';
-  selectedSort = '';
+  selectedSort = 'All (Default)';
 
   sortOptions = [
-    { label: 'Date ↑', field: 'date', dir: 'asc' },
-    { label: 'Date ↓', field: 'date', dir: 'desc' },
-    { label: 'Total Value ↑', field: 'totalInvoiceValue', dir: 'asc' },
-    { label: 'Total Value ↓', field: 'totalInvoiceValue', dir: 'desc' },
-    { label: 'Name A → Z', field: 'name', dir: 'asc' },
-    { label: 'Name Z → A', field: 'name', dir: 'desc' },
+    { label: 'All (Default)', field: 'all', dir: '' },
+    { label: 'Date (Newest)', field: 'date', dir: 'desc' },
+    { label: 'Date (Oldest)', field: 'date', dir: 'asc' },
+    { label: 'Value (High → Low)', field: 'totalInvoiceValue', dir: 'desc' },
+    { label: 'Value (Low → High)', field: 'totalInvoiceValue', dir: 'asc' },
+    { label: 'Name (A → Z)', field: 'name', dir: 'asc' },
+    { label: 'Name (Z → A)', field: 'name', dir: 'desc' },
   ];
 
   dateOptions = [
+    { label: 'All Time', value: 'all' },
     { label: 'This Month', value: 'thisMonth' },
     { label: 'Last Month', value: 'lastMonth' },
     { label: 'This Quarter', value: 'thisQuarter' },
@@ -78,7 +91,8 @@ export class InvoiceListComponent implements OnInit {
   constructor(
     private service: InvoiceService,
     private router: Router,
-    private http: HttpClient
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -87,14 +101,98 @@ export class InvoiceListComponent implements OnInit {
 
   loadInvoices() {
     this.service.getInvoices().subscribe((res: any) => {
-      this.invoices = res.map((inv: any) => ({
-        ...inv,
-        statusClass: inv.status?.trim().toLowerCase(),
-        isEditing: false,
-        showProducts: false
-      }));
+      this.invoices = res.map((inv: any) => this.normalizeInvoice(inv));
       this.applyFilters();
+      this.debugMissingFields();
+      // Explicitly trigger change detection here. Without this, the table
+      // can sit populated-but-unrendered until some unrelated DOM event
+      // (e.g. a click) causes Angular to run change detection anyway.
+      // Safe to call whether the app uses zone.js or zoneless change
+      // detection. Wrapped in try/catch: normalizeInvoice() below already
+      // removes the most common cause of a mid-render throw (bad date
+      // values hitting the date pipe), but this catch is a last-resort
+      // safety net so one malformed record can never silently blank out
+      // every row that comes after it in the list again.
+      try {
+        this.cdr.detectChanges();
+      } catch (err) {
+        console.error('[InvoiceList] detectChanges threw — a template binding is still throwing on some row. See error below:', err);
+      }
     });
+  }
+
+  /**
+   * Normalizes a raw invoice record ONCE, right when it's loaded, so every
+   * field the template touches is guaranteed to be a safe, already-parsed
+   * value. This is the key fix for "some rows render blank while others
+   * are fine": previously the template fed raw, possibly-dirty backend
+   * values (e.g. an unparseable `date` string) directly into Angular's
+   * built-in pipes (`| date`). If a pipe throws on bad input mid-render,
+   * Angular aborts the rest of that change-detection pass — every row
+   * AFTER the bad one in DOM order never gets its bindings applied, and
+   * sits visually blank until some later, unrelated CD cycle happens to
+   * patch it. Precomputing everything here means the template can never
+   * hand a pipe something it can't parse.
+   */
+  private normalizeInvoice(inv: any): any {
+    const parsedDate = this.safeParseDate(inv.date);
+
+    return {
+      ...inv,
+      statusClass: (inv.status ?? '').trim().toLowerCase() || null,
+      isEditing: false,
+      showProducts: false,
+      // Pre-formatted for the template — no pipe call on raw data needed.
+      dateLabel: parsedDate ? this.formatDateLabel(parsedDate) : (inv.date ? 'Invalid date' : 'No date on record'),
+      // Keep a real Date (or null) around for sorting/filtering.
+      parsedDate,
+      totalInvoiceValue: Number.isFinite(Number(inv.totalInvoiceValue)) ? Number(inv.totalInvoiceValue) : 0,
+    };
+  }
+
+  /** Parses a date value defensively; returns null instead of throwing or producing an Invalid Date. */
+  private safeParseDate(value: any): Date | null {
+    if (!value) return null;
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /** Formats a known-valid Date the same way the template used to via `| date:'MMMM d, y'`. */
+  private formatDateLabel(d: Date): string {
+    return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  /** trackBy for the invoice *ngFor — keeps Angular's DOM diffing keyed on a stable id
+   *  instead of object identity, so re-filtering/sorting/paginating can't leave stale
+   *  bindings behind on reused row elements. */
+  trackByInvoiceId(_index: number, inv: any): string {
+    return inv._id ?? _index;
+  }
+
+  /**
+   * One-time console diagnostic: flags any invoice missing the fields the
+   * table depends on (invoiceNo, date, name, status, totalInvoiceValue).
+   * If most/all invoices except the newest are missing these, it confirms
+   * this is a data-completeness issue in the backend/DB rather than a
+   * frontend bug — likely older records created before these fields were
+   * part of the invoice-creation flow.
+   */
+  private debugMissingFields(): void {
+    const criticalFields = ['invoiceNo', 'date', 'name', 'status', 'totalInvoiceValue'];
+    const incomplete = this.invoices
+      .map((inv, idx) => {
+        const missing = criticalFields.filter(f => inv[f] === undefined || inv[f] === null || inv[f] === '');
+        return { idx, id: inv._id, missing };
+      })
+      .filter(entry => entry.missing.length > 0);
+
+    if (incomplete.length > 0) {
+      console.warn(
+        `[InvoiceList] ${incomplete.length} of ${this.invoices.length} invoices are missing one or more ` +
+        `critical fields (invoiceNo/date/name/status/totalInvoiceValue). Details:`
+      );
+      console.table(incomplete.map(e => ({ index: e.idx, _id: e.id, missingFields: e.missing.join(', ') })));
+    }
   }
 
   getDateRange() {
@@ -111,11 +209,41 @@ export class InvoiceListComponent implements OnInit {
         start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         end = new Date(now.getFullYear(), now.getMonth(), 0);
         break;
+      case 'thisQuarter': {
+        const q = Math.floor(now.getMonth() / 3);
+        start = new Date(now.getFullYear(), q * 3, 1);
+        end = new Date(now.getFullYear(), (q + 1) * 3, 0);
+        break;
+      }
+      case 'lastQuarter': {
+        const lq = Math.floor(now.getMonth() / 3) - 1;
+        start = new Date(now.getFullYear(), lq * 3, 1);
+        end = new Date(now.getFullYear(), (lq + 1) * 3, 0);
+        break;
+      }
+      case 'thisFY': {
+        const fyStartYear = now.getMonth() < 3 ? now.getFullYear() - 1 : now.getFullYear();
+        start = new Date(fyStartYear, 3, 1);
+        end = new Date(fyStartYear + 1, 2, 31);
+        break;
+      }
+      case 'lastFY': {
+        const lfyStartYear = (now.getMonth() < 3 ? now.getFullYear() - 1 : now.getFullYear()) - 1;
+        start = new Date(lfyStartYear, 3, 1);
+        end = new Date(lfyStartYear + 1, 2, 31);
+        break;
+      }
       case 'custom':
         if (this.customStart && this.customEnd) {
           start = new Date(this.customStart);
           end = new Date(this.customEnd);
+          end.setHours(23, 59, 59, 999);
         }
+        break;
+      case 'all':
+      default:
+        start = null;
+        end = null;
         break;
     }
 
@@ -129,7 +257,8 @@ export class InvoiceListComponent implements OnInit {
       const term = this.searchTerm.toLowerCase();
       data = data.filter(inv =>
         (inv.name?.toLowerCase() || '').includes(term) ||
-        (inv.address?.toLowerCase() || '').includes(term)
+        (inv.address?.toLowerCase() || '').includes(term) ||
+        (inv.phone?.toLowerCase() || '').includes(term)
       );
     }
 
@@ -140,30 +269,44 @@ export class InvoiceListComponent implements OnInit {
     const { start, end } = this.getDateRange();
     if (start && end) {
       data = data.filter(inv => {
-        const d = new Date(inv.date);
-        return d >= start && d <= end;
+        // Uses the pre-parsed date from normalizeInvoice() instead of
+        // re-parsing `inv.date` here. Invoices with no valid date are
+        // kept visible (rather than silently excluded) so a data gap
+        // shows up as an obviously-incomplete row instead of just
+        // vanishing from every date-range filter without explanation.
+        if (!inv.parsedDate) return true;
+        return inv.parsedDate >= start && inv.parsedDate <= end;
       });
     }
 
-    if (this.selectedSort) {
+    if (this.selectedSort && this.selectedSort !== 'all') {
       const opt = this.sortOptions.find(o => o.label === this.selectedSort);
-      if (opt) {
+      if (opt && opt.field !== 'all') {
         data.sort((a, b) => {
+          if (opt.field === 'date') {
+            const valA = a.parsedDate ? a.parsedDate.getTime() : 0;
+            const valB = b.parsedDate ? b.parsedDate.getTime() : 0;
+            return opt.dir === 'asc' ? valA - valB : valB - valA;
+          }
+
           let valA = a[opt.field];
           let valB = b[opt.field];
 
-          if (opt.field === 'date') {
-            valA = new Date(valA).getTime();
-            valB = new Date(valB).getTime();
+          if (typeof valA === 'string') {
+            valA = valA.toLowerCase();
+            valB = (valB || '').toLowerCase();
+            return opt.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
           }
 
-          return opt.dir === 'asc' ? valA - valB : valB - valA;
+          return opt.dir === 'asc' ? (valA || 0) - (valB || 0) : (valB || 0) - (valA || 0);
         });
       }
     }
 
     this.totalCount = data.length;
     this.totalAmount = data.reduce((sum, inv) => sum + (inv.totalInvoiceValue || 0), 0);
+    this.paidCount = data.filter(inv => inv.statusClass === 'paid').length;
+    this.pendingCount = data.filter(inv => inv.statusClass === 'pending').length;
 
     this.filteredInvoices = data;
   }
@@ -173,12 +316,31 @@ export class InvoiceListComponent implements OnInit {
   }
 
   editInvoice(invoice: any) {
+    invoice.editDate = invoice.date ? new Date(invoice.date).toISOString().substring(0, 10) : '';
     invoice.isEditing = true;
   }
 
   saveInvoice(invoice: any) {
-    this.service.updateInvoice(invoice._id, invoice).subscribe(() => {
+    if (!invoice.name?.trim()) {
+      alert('Customer name is required!');
+      return;
+    }
+    if (!invoice.editDate) {
+      alert('Invoice date is required!');
+      return;
+    }
+    if (invoice.totalInvoiceValue === null || invoice.totalInvoiceValue === undefined || invoice.totalInvoiceValue < 0) {
+      alert('Total amount must be 0 or greater!');
+      return;
+    }
+
+    if (invoice.editDate) {
+      invoice.date = invoice.editDate;
+    }
+    const { isEditing, showProducts, editDate, dateLabel, parsedDate, statusClass, ...payload } = invoice;
+    this.service.updateInvoice(invoice._id, payload).subscribe(() => {
       invoice.isEditing = false;
+      this.loadInvoices();
     });
   }
 
@@ -187,11 +349,88 @@ export class InvoiceListComponent implements OnInit {
     this.loadInvoices();
   }
 
+  changeDensity() {
+    switch (this.densitySelection) {
+      case 'compact':
+        this.itemsPerPage = 5;
+        this.density = 'compact';
+        break;
+      case 'normal':
+        this.itemsPerPage = 10;
+        this.density = 'normal';
+        break;
+      case 'spacious':
+        this.itemsPerPage = 20;
+        this.density = 'spacious';
+        break;
+      case 'detailed':
+        this.itemsPerPage = 50;
+        this.density = 'compact';
+        break;
+      case 'max':
+        this.itemsPerPage = 100;
+        this.density = 'compact';
+        break;
+    }
+    this.cdr.detectChanges();
+  }
+
+  isAnyEditing(): boolean {
+    return this.invoices.some(inv => inv.isEditing);
+  }
+
+  editAll() {
+    this.filteredInvoices.forEach(inv => {
+      inv.editDate = inv.date ? new Date(inv.date).toISOString().substring(0, 10) : '';
+      inv.isEditing = true;
+    });
+    this.cdr.detectChanges();
+  }
+
+  saveAll() {
+    // Validate all editing invoices first
+    const invalidInvoice = this.invoices.find(
+      inv => inv.isEditing && (!inv.name?.trim() || !inv.editDate || inv.totalInvoiceValue === null || inv.totalInvoiceValue === undefined || inv.totalInvoiceValue < 0)
+    );
+    if (invalidInvoice) {
+      alert(`Invalid inputs on invoice #${invalidInvoice.invoiceNo || 'N/A'}. Please ensure Name, Date, and positive Amount are entered.`);
+      return;
+    }
+
+    const editPromises = this.invoices
+      .filter(inv => inv.isEditing)
+      .map(inv => {
+        if (inv.editDate) {
+          inv.date = inv.editDate;
+        }
+        const { isEditing, showProducts, editDate, dateLabel, parsedDate, statusClass, ...payload } = inv;
+        return this.service.updateInvoice(inv._id, payload);
+      });
+
+    if (editPromises.length === 0) return;
+
+    forkJoin(editPromises).subscribe({
+      next: () => {
+        this.loadInvoices();
+      },
+      error: (err) => {
+        console.error('[InvoiceList] Failed to save some invoices:', err);
+        alert('Failed to save some invoices. Please review your edits.');
+        this.loadInvoices();
+      }
+    });
+  }
+
+  cancelAll() {
+    this.loadInvoices();
+  }
+
   deleteInvoice(id: string) {
     if (confirm('Are you sure?')) {
       this.service.deleteInvoice(id).subscribe(() => {
         this.invoices = this.invoices.filter(inv => inv._id !== id);
         this.applyFilters();
+        this.cdr.detectChanges();
       });
     }
   }
@@ -207,13 +446,37 @@ export class InvoiceListComponent implements OnInit {
 
   printFormalInvoice(inv: any) {
     this.currentInvoice = inv;
-this.tempBilling = {
-  name: '',
-  address: '',
-  city: '',
-  state: 'Tamil Nadu'
-};
+    this.invoiceDate = inv.date ? new Date(inv.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10);
+    this.tempBilling = {
+      name: inv.name || '',
+      address: inv.address || '',
+      city: inv.billingAddress?.city || '',
+      state: inv.billingAddress?.state || 'Tamil Nadu'
+    };
     this.showAddressForm = true;
+  }
+
+  generateWithExisting() {
+    if (!this.invoiceDate) {
+      this.invoiceDate = this.currentInvoice.date ? new Date(this.currentInvoice.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10);
+    }
+    
+    // Set default billing address from invoice name and address if not already set
+    const billingName = this.tempBilling.name || this.currentInvoice.name || 'Customer';
+    const billingAddress = this.tempBilling.address || this.currentInvoice.address || 'N/A';
+    const billingCity = this.tempBilling.city || 'N/A';
+    const billingState = this.tempBilling.state || 'Tamil Nadu';
+
+    this.currentInvoice.date = this.invoiceDate;
+    this.currentInvoice.billingAddress = {
+      name: billingName,
+      address: billingAddress,
+      city: billingCity,
+      state: billingState
+    };
+
+    this.showAddressForm = false;
+    this.generateInvoicePDF(this.currentInvoice);
   }
 
   confirmAddresses() {
@@ -222,7 +485,6 @@ this.tempBilling = {
       return;
     }
 
-    
     this.currentInvoice.invoiceNo = this.currentInvoice.invoiceNo;
     this.currentInvoice.date = this.invoiceDate;
     this.currentInvoice.billingAddress = { ...this.tempBilling };
@@ -248,318 +510,328 @@ this.tempBilling = {
       img.src = url;
     });
   }
-numberToWords(num: number): string {
-  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-             'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
-  if (num === 0) return 'Zero';
+  numberToWords(num: number): string {
+    const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+               'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
-  const numToWords = (n: number): string => {
-    if (n < 20) return a[n];
-    if (n < 100) return b[Math.floor(n / 10)] + (n % 10 ? ' ' + a[n % 10] : '');
-    if (n < 1000) return a[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + numToWords(n % 100) : '');
-    if (n < 1000000) return numToWords(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 ? ' ' + numToWords(n % 1000) : '');
-    return '';
+    if (num === 0) return 'Zero';
+
+    const numToWords = (n: number): string => {
+      if (n < 20) return a[n];
+      if (n < 100) return b[Math.floor(n / 10)] + (n % 10 ? ' ' + a[n % 10] : '');
+      if (n < 1000) return a[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + numToWords(n % 100) : '');
+      if (n < 1000000) return numToWords(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 ? ' ' + numToWords(n % 1000) : '');
+      return '';
+    }
+
+    return numToWords(num);
   }
 
-  return numToWords(num);
-}
+  generateInvoicePDF(inv: any) {
+    this.http.post(
+      environment.apiUrl + '/invoices/pdf/generate',
+      inv,
+      { responseType: "blob" }
+    ).subscribe((res: Blob) => {
+      const url = window.URL.createObjectURL(res);
+      const a = document.createElement("a");
 
-generateInvoicePDF(inv: any) {
-  this.http.post(
-    "http://localhost:4000/api/invoices/pdf/generate",
-    inv,
-    { responseType: "blob" }
-  ).subscribe((res: Blob) => {
-    const url = window.URL.createObjectURL(res);
-    const a = document.createElement("a");
+      a.href = url;
+      a.download = `Invoice_${inv.invoiceNo}.pdf`;
 
-    a.href = url;
-    a.download = `Invoice_${inv.invoiceNo}.pdf`;
+      a.click();
 
-    a.click();
-
-    window.URL.revokeObjectURL(url);
-  });
-}
-
-generateGSTReport() {
-
-  const { start, end } = this.getDateRange();
-
-  if (!start || !end) {
-    alert('Please select valid date range');
-    return;
+      window.URL.revokeObjectURL(url);
+    });
   }
 
-  const filtered = this.invoices.filter(inv => {
-    const d = new Date(inv.date);
-    return d >= start && d <= end;
-  });
+  generateGSTReport() {
 
-  const summary: any = {};
+    const { start, end } = this.getDateRange();
 
-  filtered.forEach(inv => {
+    if (!start || !end) {
+      alert('Please select valid date range');
+      return;
+    }
 
-    (inv.products || []).forEach((p: any) => {
+    const filtered = this.invoices.filter(inv => {
+      if (!inv.parsedDate) return false;
+      return inv.parsedDate >= start && inv.parsedDate <= end;
+    });
 
-      const name = p.name || p.itemName || "Item";
-      const hsn = p.hsn || p.hsnCode || "-";
-      const gst = Number(p.gst ?? p.gstRate ?? 0);
+    const summary: any = {};
 
-      const qty = Number(p.qty || 0);
-      const rate = Number(p.rate || 0);
+    filtered.forEach(inv => {
 
-      const taxable = qty * rate;
-      const gstAmount = (taxable * gst) / 100;
-      const cgst = gstAmount / 2;
-      const sgst = gstAmount / 2;
-      const total = taxable + gstAmount;
+      (inv.products || []).forEach((p: any) => {
 
-      const key = `${name}_${hsn}_${gst}`;
+        const name = p.name || p.itemName || "Item";
+        const hsn = p.hsn || p.hsnCode || "-";
+        const gst = Number(p.gst ?? p.gstRate ?? 0);
 
-      if (!summary[key]) {
-        summary[key] = {
-          name,
-          hsn,
-          gst,
-          qty: 0,
-          rate,
+        const qty = Number(p.qty || 0);
+        const rate = Number(p.rate || 0);
+
+        const taxable = qty * rate;
+        const gstAmount = (taxable * gst) / 100;
+        const cgst = gstAmount / 2;
+        const sgst = gstAmount / 2;
+        const total = taxable + gstAmount;
+
+        const key = `${name}_${hsn}_${gst}`;
+
+        if (!summary[key]) {
+          summary[key] = {
+            name,
+            hsn,
+            gst,
+            qty: 0,
+            rate,
+            taxable: 0,
+            cgst: 0,
+            sgst: 0,
+            total: 0
+          };
+        }
+
+        summary[key].qty += qty;
+        summary[key].taxable += taxable;
+        summary[key].cgst += cgst;
+        summary[key].sgst += sgst;
+        summary[key].total += total;
+      });
+    });
+
+    this.generateGSTPDF(summary, start, end);
+  }
+
+  generateGSTPDF(summary: any, start: Date, end: Date) {
+
+    const doc = new jsPDF("p", "mm", "a4");
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    const formatDate = (d: Date) =>
+      `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`;
+
+    let y = 15;
+
+    // ================= HEADER BOX =================
+    doc.setFillColor(32, 55, 100);
+    doc.rect(0, 0, pageWidth, 32, "F");
+
+    const logo = "/assets/logo.png";
+    // LOGO WHITE BOX
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(12, 5, 26, 22, 2, 2, "F");
+
+    // LOGO IMAGE
+    try {
+      doc.addImage(logo, "PNG", 14, 7, 22, 18);
+    } catch (e) {
+      console.warn("Logo failed to load for PDF:", e);
+      doc.setFontSize(8);
+      doc.setTextColor(255);
+      doc.text("WIGRO", 25, 15, { align: "center" });
+    }
+
+    doc.setTextColor(255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("WIGRO GREEN TECH", pageWidth / 2, 14, { align: "center" });
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text("310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141", pageWidth / 2, 21, { align: "center" });
+    doc.text("GSTIN: 33GFTPP1334G1Z9", pageWidth / 2, 26, { align: "center" });
+
+    doc.setTextColor(0);
+
+    y = 42;
+
+    // ================= REPORT TITLE =================
+    doc.setFillColor(245, 247, 250);
+    doc.rect(14, y - 6, pageWidth - 28, 12, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text("SALES GST REPORT", pageWidth / 2, y, { align: "center" });
+
+    y += 8;
+
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(
+      `From ${formatDate(start)}  To  ${formatDate(end)}`,
+      pageWidth / 2,
+      y,
+      { align: "center" }
+    );
+
+    y += 10;
+
+    // ================= PRODUCT TABLE =================
+    const productRows: any[] = [];
+    const gstSummary: any = {};
+
+    Object.values(summary).forEach((p: any) => {
+
+      productRows.push([
+        p.name,
+        p.hsn,
+        p.qty,
+        `Rs ${p.rate.toFixed(2)}`,
+        `Rs ${p.taxable.toFixed(2)}`,
+        `${p.gst}%`,
+        `Rs ${p.cgst.toFixed(2)}`,
+        `Rs ${p.sgst.toFixed(2)}`,
+        `Rs ${p.total.toFixed(2)}`
+      ]);
+
+      if (!gstSummary[p.gst]) {
+        gstSummary[p.gst] = {
           taxable: 0,
           cgst: 0,
           sgst: 0,
-          total: 0
+          totalGST: 0
         };
       }
 
-      summary[key].qty += qty;
-      summary[key].taxable += taxable;
-      summary[key].cgst += cgst;
-      summary[key].sgst += sgst;
-      summary[key].total += total;
+      gstSummary[p.gst].taxable += p.taxable;
+      gstSummary[p.gst].cgst += p.cgst;
+      gstSummary[p.gst].sgst += p.sgst;
+      gstSummary[p.gst].totalGST += (p.cgst + p.sgst);
     });
-  });
 
-  this.generateGSTPDF(summary, start, end);
-}
+    autoTable(doc, {
+      startY: y,
+      head: [[
+        "Product",
+        "HSN",
+        "Qty",
+        "Rate",
+        "Taxable Value",
+        "GST %",
+        "CGST",
+        "SGST",
+        "Total Amount"
+      ]],
+      body: productRows,
 
-generateGSTPDF(summary: any, start: Date, end: Date) {
+      theme: "grid",
 
-  const doc = new jsPDF("p", "mm", "a4");
-  const pageWidth = doc.internal.pageSize.getWidth();
+      styles: {
+        fontSize: 9,
+        cellPadding: 3,
+        halign: "center"
+      },
 
-  const formatDate = (d: Date) =>
-    `${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}`;
+      headStyles: {
+        fillColor: [32, 55, 100],
+        textColor: 255,
+        fontStyle: "bold"
+      },
 
-  let y = 15;
+      alternateRowStyles: {
+        fillColor: [248, 249, 252]
+      },
 
-  // ================= HEADER BOX =================
-  doc.setFillColor(32, 55, 100);
-  doc.rect(0, 0, pageWidth, 32, "F");
+      tableLineColor: [200, 200, 200],
+      tableLineWidth: 0.2
+    });
 
-  const logo = "/assets/logo.png";
-// LOGO WHITE BOX
-doc.setFillColor(255,255,255);
-doc.roundedRect(12,5,26,22,2,2,"F");
+    y = (doc as any).lastAutoTable.finalY + 12;
 
-// LOGO IMAGE
-doc.addImage(logo,"PNG",14,7,22,18);
-  doc.setTextColor(255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("WIGRO GREEN TECH", pageWidth / 2, 14, { align: "center" });
+    // ================= GST RATE SUMMARY =================
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("GST Rate Summary", 14, y);
 
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text("310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141", pageWidth / 2, 20, { align: "center" });
-  doc.text("GSTIN : 33GFTPP1334G1Z9", pageWidth / 2, 25, { align: "center" });
+    y += 4;
 
-  doc.setTextColor(0);
+    const gstRows: any[] = [];
 
-  y = 42;
+    Object.keys(gstSummary).forEach(gst => {
+      const g = gstSummary[gst];
 
-  // ================= REPORT TITLE =================
-  doc.setFillColor(245, 247, 250);
-  doc.rect(14, y - 6, pageWidth - 28, 12, "F");
+      gstRows.push([
+        `${gst}%`,
+        `Rs ${g.taxable.toFixed(2)}`,
+        `Rs ${g.cgst.toFixed(2)}`,
+        `Rs ${g.sgst.toFixed(2)}`,
+        `Rs ${g.totalGST.toFixed(2)}`
+      ]);
+    });
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.text("SALES GST REPORT", pageWidth / 2, y, { align: "center" });
+    autoTable(doc, {
+      startY: y,
+      head: [[
+        "GST %",
+        "Taxable Value",
+        "CGST",
+        "SGST",
+        "Total GST"
+      ]],
+      body: gstRows,
 
-  y += 8;
+      theme: "grid",
 
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text(
-    `From ${formatDate(start)}  To  ${formatDate(end)}`,
-    pageWidth / 2,
-    y,
-    { align: "center" }
-  );
+      styles: {
+        fontSize: 9,
+        cellPadding: 3,
+        halign: "center"
+      },
 
-  y += 10;
+      headStyles: {
+        fillColor: [22, 163, 74],
+        textColor: 255,
+        fontStyle: "bold"
+      },
 
-  // ================= PRODUCT TABLE =================
-  const productRows: any[] = [];
-  const gstSummary: any = {};
+      alternateRowStyles: {
+        fillColor: [244, 252, 246]
+      }
+    });
 
-  Object.values(summary).forEach((p: any) => {
+    y = (doc as any).lastAutoTable.finalY + 14;
 
-    productRows.push([
-      p.name,
-      p.hsn,
-      p.qty,
-      `Rs ${p.rate.toFixed(2)}`,
-      `Rs ${p.taxable.toFixed(2)}`,
-      `${p.gst}%`,
-      `Rs ${p.cgst.toFixed(2)}`,
-      `Rs ${p.sgst.toFixed(2)}`,
-      `Rs ${p.total.toFixed(2)}`
-    ]);
+    // ================= GRAND TOTAL BOX =================
+    doc.setFillColor(240, 240, 240);
+    doc.roundedRect(14, y - 6, pageWidth - 28, 24, 3, 3, "F");
 
-    if (!gstSummary[p.gst]) {
-      gstSummary[p.gst] = {
-        taxable: 0,
-        cgst: 0,
-        sgst: 0,
-        totalGST: 0
-      };
-    }
+    let totalTaxable = 0;
+    let totalGST = 0;
+    let grandTotal = 0;
 
-    gstSummary[p.gst].taxable += p.taxable;
-    gstSummary[p.gst].cgst += p.cgst;
-    gstSummary[p.gst].sgst += p.sgst;
-    gstSummary[p.gst].totalGST += (p.cgst + p.sgst);
-  });
+    Object.values(summary).forEach((p: any) => {
+      totalTaxable += p.taxable;
+      totalGST += (p.cgst + p.sgst);
+      grandTotal += p.total;
+    });
 
-  autoTable(doc, {
-    startY: y,
-    head: [[
-      "Product",
-      "HSN",
-      "Qty",
-      "Rate",
-      "Taxable Value",
-      "GST %",
-      "CGST",
-      "SGST",
-      "Total Amount"
-    ]],
-    body: productRows,
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text(`Total Taxable Value : Rs ${totalTaxable.toFixed(2)}`, 18, y);
+    doc.text(`Total GST : Rs ${totalGST.toFixed(2)}`, 18, y + 7);
 
-    theme: "grid",
+    doc.setFontSize(14);
+    doc.text(`Grand Total (Incl GST) : Rs ${grandTotal.toFixed(2)}`, 18, y + 15);
 
-    styles: {
-      fontSize: 9,
-      cellPadding: 3,
-      halign: "center"
-    },
+    // ================= FOOTER =================
+    doc.setDrawColor(180);
+    doc.line(14, 285, pageWidth - 14, 285);
 
-    headStyles: {
-      fillColor: [32, 55, 100],
-      textColor: 255,
-      fontStyle: "bold"
-    },
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.text(
+      "Generated by GST Billing System",
+      pageWidth / 2,
+      290,
+      { align: "center" }
+    );
+    const filename=`WGT_GST_Report-${formatDate(start)}-to-${formatDate(end)}.pdf`;
 
-    alternateRowStyles: {
-      fillColor: [248, 249, 252]
-    },
-
-    tableLineColor: [200,200,200],
-    tableLineWidth: 0.2
-  });
-
-  y = (doc as any).lastAutoTable.finalY + 12;
-
-  // ================= GST RATE SUMMARY =================
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("GST Rate Summary", 14, y);
-
-  y += 4;
-
-  const gstRows: any[] = [];
-
-  Object.keys(gstSummary).forEach(gst => {
-    const g = gstSummary[gst];
-
-    gstRows.push([
-      `${gst}%`,
-      `Rs ${g.taxable.toFixed(2)}`,
-      `Rs ${g.cgst.toFixed(2)}`,
-      `Rs ${g.sgst.toFixed(2)}`,
-      `Rs ${g.totalGST.toFixed(2)}`
-    ]);
-  });
-
-  autoTable(doc, {
-    startY: y,
-    head: [[
-      "GST %",
-      "Taxable Value",
-      "CGST",
-      "SGST",
-      "Total GST"
-    ]],
-    body: gstRows,
-
-    theme: "grid",
-
-    styles: {
-      fontSize: 9,
-      cellPadding: 3,
-      halign: "center"
-    },
-
-    headStyles: {
-      fillColor: [22, 163, 74],
-      textColor: 255,
-      fontStyle: "bold"
-    },
-
-    alternateRowStyles: {
-      fillColor: [244, 252, 246]
-    }
-  });
-
-  y = (doc as any).lastAutoTable.finalY + 14;
-
-  // ================= GRAND TOTAL BOX =================
-  doc.setFillColor(240, 240, 240);
-  doc.roundedRect(14, y - 6, pageWidth - 28, 24, 3, 3, "F");
-
-  let totalTaxable = 0;
-  let totalGST = 0;
-  let grandTotal = 0;
-
-  Object.values(summary).forEach((p: any) => {
-    totalTaxable += p.taxable;
-    totalGST += (p.cgst + p.sgst);
-    grandTotal += p.total;
-  });
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.text(`Total Taxable Value : Rs ${totalTaxable.toFixed(2)}`, 18, y);
-  doc.text(`Total GST : Rs ${totalGST.toFixed(2)}`, 18, y + 7);
-
-  doc.setFontSize(14);
-  doc.text(`Grand Total (Incl GST) : Rs ${grandTotal.toFixed(2)}`, 18, y + 15);
-
-  // ================= FOOTER =================
-  doc.setDrawColor(180);
-  doc.line(14, 285, pageWidth - 14, 285);
-
-  doc.setFont("helvetica", "italic");
-  doc.setFontSize(9);
-  doc.text(
-    "Generated by GST Billing System",
-    pageWidth / 2,
-    290,
-    { align: "center" }
-  );
-
-  doc.save("WGT_GST_Report.pdf");
-}
+    doc.save(filename);
+  }
 }

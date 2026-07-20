@@ -97,12 +97,12 @@ export class QuotationListComponent implements OnInit {
     doc.setTextColor(255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.text('BIG MAN ENTERPRISES PVT LTD', 8, 15);
+    doc.text('Wigro Green Tech', 8, 15);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.text('123 Corporate Street, Tech City, India - 600001', 8, 20);
-    doc.text('Phone: +91 9876543210   |   Email: contact@bigman.com', 8, 25);
+    doc.text('310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141', 8, 20);
+    doc.text('Phone: 63830 26582, 94882 35216  |   Email: wigrogreentech@gmail.com', 8, 25);
 
     // Title + meta
     doc.setTextColor(0);

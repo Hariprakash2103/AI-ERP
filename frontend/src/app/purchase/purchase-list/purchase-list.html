@@ -1,18 +1,11 @@
-<div class="dashboard-wrapper">
-
+<div class="page-wrapper">
   <!-- ================= HEADER ================= -->
-  <div class="dashboard-header">
-    <h1>Purchase List</h1>
-
-    <div class="actions">
-      <!-- <button [routerLink]="['/challans']" class="btn secondary">Challans List</button>
-      <button [routerLink]="['/quotations']" class="btn secondary">Quotations List</button> -->
-      <button [routerLink]="['/supplier-list']" class="btn secondary">Suppliers List</button>
-      <button [routerLink]="['/wasted-items']" class="btn secondary">Wasted Items</button>
-      <!-- <button [routerLink]="['/used-items']" class="btn secondary">Used Items</button> -->
-      <button [routerLink]="['/products']" class="btn secondary">Products</button>
-      <button [routerLink]="['/invoices']" class="btn secondary">Invoices</button>
-      <button (click)="addPurchase()" class="btn primary">Add Purchase</button>
+  <div class="page-header">
+    <h1 class="page-title">Purchase List</h1>
+    <div class="page-controls">
+      <button (click)="addPurchase()" class="btn primary">
+        <span class="material-icons">add</span> Add Purchase
+      </button>
     </div>
   </div>
 

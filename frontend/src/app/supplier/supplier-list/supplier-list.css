@@ -9,8 +9,7 @@
 
 body {
   font-family: 'Segoe UI', Roboto, sans-serif;
-  background: linear-gradient(135deg, #eef2ff, #f8faff);
-  color: #2d2d2d;
+background: var(--color-background); color: var(--color-text-primary);
   min-height: 100vh;
 }
 
@@ -42,7 +41,7 @@ body {
 .title {
   font-size: 26px;
   font-weight: 600;
-  color: #1d3557;
+  color: var(--color-text-primary);
   border-left: 6px solid #6a11cb;
   padding-left: 12px;
   position: relative;
@@ -77,11 +76,15 @@ body {
 .search-box {
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-border);
   width: 260px;
   transition: all 0.3s ease;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
 }
-
+.search-box::placeholder{
+    color:var(--color-text-secondary);
+}
 .search-box:focus {
   border-color: #6a11cb;
   box-shadow: 0 0 8px rgba(106,17,203,0.2);
@@ -145,7 +148,7 @@ body {
 }
 
 .btn.secondary {
-  background: #f1f1f1;
+  background: var(--color-surface);
 }
 
 .btn.update { background: #ffca2c; }
@@ -157,10 +160,10 @@ body {
    📊 TABLE CONTAINER
 ========================= */
 .table-wrapper {
-  background: #fff;
+  background: var(--color-surface);
   border-radius: 14px;
   overflow-x: auto;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  box-shadow: var(--shadow-soft);
   animation: fadeIn 0.5s ease;
 }
 
@@ -200,7 +203,7 @@ thead th {
 
 /* ROWS */
 tbody tr {
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--color-border);
   transition: all 0.2s ease;
   animation: rowFade 0.4s ease;
 }
@@ -214,7 +217,7 @@ tbody tr {
 
 /* hover */
 tbody tr:hover {
-  background: #f3f6ff;
+  background: rgba(99,102,241,.08);
   transform: translateY(-2px);
 }
 
@@ -231,7 +234,7 @@ td {
 /* Product */
 td:first-child {
   font-weight: 600;
-  color: #1d3557;
+  color: var(--color-text-primary);
 }
 
 /* Total */
@@ -272,43 +275,65 @@ td:last-child {
 /* =========================
    📱 RESPONSIVE
 ========================= */
-@media (max-width: 768px) {
+@media (max-width:768px){
 
-  .toolbar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+.container{
+    padding:15px;
+}
 
-  .search-box {
-    width: 100%;
-  }
+.toolbar{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    width:100%;
+    align-items:stretch;
+}
 
-  .header-buttons {
-    width: 100%;
-  }
+.search-box{
+    width:100%;
+}
 
-  .btn {
-    width: 100%;
-  }
+.per-page{
+    width:100%;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
 
-  table {
-    min-width: 900px;
-  }
+.per-page select{
+    width:90px;
+    padding:8px;
+}
 
-  /* scroll hint */
-  .table-wrapper::after {
-    content: "← scroll →";
-    position: absolute;
-    top: 5px;
-    right: 10px;
-    font-size: 11px;
-    color: #888;
-  }
+.table-wrapper{
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    position:relative;
+}
 
-  /* reduce animations for performance */
-  * {
-    transition: none;
-  }
+.table-wrapper::before{
+    content:"⬅ Swipe table ➡";
+    display:block;
+    text-align:center;
+    font-size:12px;
+    color:var(--color-text-secondary);
+    padding:8px;
+}
+
+table{
+    min-width:700px;
+}
+
+td input{
+    min-width:120px;
+    width:100%;
+}
+
+.btn{
+    padding:8px 12px;
+    font-size:13px;
+}
+
 }
 
 /* =========================
@@ -321,4 +346,103 @@ td:last-child {
 ::-webkit-scrollbar-thumb {
   background: linear-gradient(#6a11cb, #2575fc);
   border-radius: 10px;
+}
+.dark .table-wrapper{
+    background:var(--color-surface);
+}
+
+.dark td{
+    color:var(--color-text-primary)!important;
+}
+
+.dark td:first-child{
+    color:var(--color-text-primary)!important;
+}
+
+.dark .search-box{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+.dark .search-box::placeholder{
+    color:var(--color-text-secondary);
+}
+
+.dark input,
+.dark select{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    border:1px solid var(--color-border);
+}
+
+.dark option{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+.dark tbody tr:hover{
+    background:rgba(255,255,255,.05);
+}
+/* Dark Theme Input Fix */
+
+.dark input,
+.dark textarea,
+.dark select{
+    background: var(--color-surface) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder{
+    color: var(--color-text-secondary) !important;
+    opacity:1;
+}
+
+.dark select option{
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+}
+/* =====================================
+   EDIT INPUTS
+===================================== */
+
+.table-wrapper td input{
+    width:100%;
+    min-width:140px;
+    padding:10px 12px;
+    border:1px solid var(--color-border);
+    border-radius:8px;
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    font-size:14px;
+    outline:none;
+    transition:.25s;
+}
+
+.table-wrapper td input:focus{
+    border-color:var(--color-primary);
+    box-shadow:0 0 0 3px rgba(99,102,241,.2);
+}
+
+.table-wrapper td input::placeholder{
+    color:var(--color-text-secondary);
+}
+.per-page select{
+    padding:6px 10px;
+    border-radius:8px;
+    border:1px solid var(--color-border);
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+}
+
+.dark .per-page select{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
+    border-color:var(--color-border);
+}
+
+.dark .per-page select option{
+    background:var(--color-surface);
+    color:var(--color-text-primary);
 }

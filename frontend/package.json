@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build --configuration=production",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -22,15 +22,22 @@
   },
   "private": true,
   "dependencies": {
+    "@angular/animations": "^21.2.13",
     "@angular/common": "^20.1.0",
     "@angular/compiler": "^20.1.0",
     "@angular/core": "^20.1.0",
     "@angular/forms": "^20.1.0",
     "@angular/platform-browser": "^20.1.0",
     "@angular/router": "^20.1.0",
+    "@zxing/browser": "^0.2.0",
+    "@zxing/library": "^0.21.3",
     "@zxing/ngx-scanner": "^20.0.0",
-    "jspdf": "^3.0.1",
+    "chart.js": "^4.5.1",
+    "jsbarcode": "^3.12.3",
+    "jspdf": "^3.0.4",
     "jspdf-autotable": "^5.0.2",
+    "lucide-angular": "^1.0.0",
+    "ng2-charts": "^10.0.0",
     "ngx-barcode6": "^1.20.1",
     "ngx-pagination": "^6.0.3",
     "rxjs": "~7.8.0",
@@ -42,12 +49,15 @@
     "@angular/cli": "^20.1.6",
     "@angular/compiler-cli": "^20.1.0",
     "@types/jasmine": "~5.1.0",
+    "autoprefixer": "^10.5.0",
     "jasmine-core": "~5.8.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "postcss": "^8.5.14",
+    "tailwindcss": "^3.4.0",
     "typescript": "~5.8.2"
   }
 }

@@ -1,16 +1,11 @@
-<div class="challan-list">
+<div class="page-wrapper">
   <!-- Header -->
-  <div class="header">
-    <h2>📦 Delivery Challans</h2>
-    <div class="header-buttons">
-      <button [routerLink]="['/quotations']" class="btn secondary">Quotations List</button>
-      <button [routerLink]="['/supplier-list']" class="btn secondary">Suppliers List</button>
-      <button [routerLink]="['/wasted-items']" class="btn secondary">Wasted Items</button>
-      <button [routerLink]="['/used-items']" class="btn secondary">Used Items</button>
-      <button [routerLink]="['/invoices']" class="btn secondary">Invoices</button>
-      <button [routerLink]="['/purchases']" class="btn secondary">Purchases</button>
-      <button [routerLink]="['/products']" class="btn secondary">Products</button>
-    <button class="primary-btn" (click)="add()">+ New Challan</button>
+  <div class="page-header">
+    <h1 class="page-title">📦 Delivery Challans</h1>
+    <div class="page-controls">
+      <button class="btn primary" (click)="add()">
+        <span class="material-icons">add</span> New Challan
+      </button>
     </div>
   </div>
 

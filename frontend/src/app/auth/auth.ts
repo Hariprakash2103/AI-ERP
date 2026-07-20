@@ -10,7 +10,7 @@ import { environment } from '../../environments/environment';
 })
 export class AuthService {
   private apiUrl = environment.apiUrl+ '/auth';
-  private token: string | null = null; // in-memory token
+  private token: string | null = localStorage.getItem('inv_token');
 
   constructor(private http: HttpClient, private router: Router) {}
 
@@ -19,7 +19,8 @@ export class AuthService {
       .pipe(
         tap(res => {
           if(res && res.token) {
-            this.token = res.token;  // save in-memory
+            this.token = res.token;
+            localStorage.setItem('inv_token', res.token);
           }
         }),
         catchError(err => {
@@ -30,21 +31,22 @@ export class AuthService {
   }
 
   getToken(): string | null {
-    return this.token;
+    return this.token || localStorage.getItem('inv_token');
   }
 
   isLoggedIn(): boolean {
-    return !!this.token;
+    return !!this.getToken();
   }
 
   logout() {
     this.token = null;
+    localStorage.removeItem('inv_token');
     this.router.navigate(['/login']);
   }
 
   getAuthHeaders(): HttpHeaders {
     return new HttpHeaders({
-      'Authorization': `Bearer ${this.token}`,
+      'Authorization': `Bearer ${this.getToken()}`,
       'Content-Type': 'application/json'
     });
   }

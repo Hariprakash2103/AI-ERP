@@ -17,27 +17,38 @@ import { QuotationFormComponent } from './quotations/quotation-form/quotation-fo
 import { ChallanListComponent } from './challans/list-challan/list-challan';
 import { AddChallanComponent } from './challans/add-challan/add-challan';
 import { Dashboard } from './dashboard/dashboard';
+import { BarcodePrintComponent } from './inventory/barcode-print/barcode-print';
+import { LayoutComponent } from './layout/layout';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
-  { path: 'products', component: ProductListComponent, canActivate: [AuthGuard] },
-  { path: 'add-product', component: AddProductComponent, canActivate: [AuthGuard] },
-  { path: 'purchases', component: PurchaseListComponent, canActivate: [AuthGuard] },
-  { path: 'add-purchase', component: AddPurchaseComponent, canActivate: [AuthGuard] },
-  { path: 'invoices', component: InvoiceListComponent, canActivate: [AuthGuard] },
-  { path: 'add-invoice', component: AddInvoiceComponent, canActivate: [AuthGuard] },
-  { path: 'used-items', component: UsedproductListComponent, canActivate: [AuthGuard] },
-  { path: 'add-used-item', component: AddUsedproductComponent, canActivate: [AuthGuard] },
-  { path: 'wasted-items', component: WastedItemListComponent, canActivate: [AuthGuard]  },
-  { path: 'add-wasted-item', component: AddWastedItemComponent, canActivate: [AuthGuard]  },
-  { path: 'supplier-list', component: SupplierListComponent, canActivate: [AuthGuard]  },
-  { path: 'quotations', component: QuotationListComponent, canActivate: [AuthGuard] },
-  { path: 'quotations/new', component: QuotationFormComponent, canActivate: [AuthGuard] },
-  { path: 'quotations/:id/edit', component: QuotationFormComponent, canActivate: [AuthGuard] },
-  { path: 'challans', component: ChallanListComponent, canActivate: [AuthGuard] },
-  { path: 'challans/new', component: AddChallanComponent, canActivate: [AuthGuard] },
-  { path: 'challans/:id/edit', component: AddChallanComponent, canActivate: [AuthGuard] },
-    { path: 'challans/:id', component: AddChallanComponent, canActivate: [AuthGuard] },
-    { path: 'dashboard', component: Dashboard, canActivate: [AuthGuard] },
-  { path: '', redirectTo: '/login', pathMatch: 'full' }
+  {
+    path: '',
+    component: LayoutComponent,
+    canActivate: [AuthGuard],
+    children: [
+      { path: 'products', component: ProductListComponent },
+      { path: 'add-product', component: AddProductComponent },
+      { path: 'purchases', component: PurchaseListComponent },
+      { path: 'add-purchase', component: AddPurchaseComponent },
+      { path: 'invoices', component: InvoiceListComponent },
+      { path: 'add-invoice', component: AddInvoiceComponent },
+      { path: 'used-items', component: UsedproductListComponent },
+      { path: 'add-used-item', component: AddUsedproductComponent },
+      { path: 'wasted-items', component: WastedItemListComponent },
+      { path: 'add-wasted-item', component: AddWastedItemComponent },
+      { path: 'supplier-list', component: SupplierListComponent },
+      { path: 'quotations', component: QuotationListComponent },
+      { path: 'quotations/new', component: QuotationFormComponent },
+      { path: 'quotations/:id/edit', component: QuotationFormComponent },
+      { path: 'challans', component: ChallanListComponent },
+      { path: 'challans/new', component: AddChallanComponent },
+      { path: 'challans/:id/edit', component: AddChallanComponent },
+      { path: 'challans/:id', component: AddChallanComponent },
+      { path: 'dashboard', component: Dashboard },
+      { path: 'barcode', component: BarcodePrintComponent },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' }
+    ]
+  },
+  { path: '**', redirectTo: '/login' }
 ];

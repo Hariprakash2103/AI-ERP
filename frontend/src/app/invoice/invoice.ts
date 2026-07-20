@@ -17,6 +17,10 @@ export class InvoiceService {
     return this.http.get(this.baseUrl, this.getHeaders());
   }
 
+  getInvoice(id: string) {
+    return this.http.get(`${this.baseUrl}/${id}`, this.getHeaders());
+  }
+
   addInvoice(invoice: any) {
     return this.http.post(this.baseUrl, invoice, this.getHeaders());
   }

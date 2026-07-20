@@ -1,1 +1,295 @@
 /* You can add global styles to this file, and also import other style files */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-background: #F8FAFC;
+    --color-surface: #FFFFFF;
+    --color-primary: #6366F1;
+    --color-primary-dark: #4F46E5;
+    --color-accent: #06B6D4;
+    --color-text-primary: #0F172A;
+    --color-text-secondary: #475569;
+    --color-border: #E2E8F0;
+    --color-success: #10B981;
+    --color-danger: #EF4444;
+    --color-warning: #F59E0B;
+
+    --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    --transition-smooth: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    --shadow-premium: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+    --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+
+    /* WIGRO login page tokens */
+    --panel-1:   #062e28;   /* deep teal-green, near black */
+    --panel-2:   #0f766e;   /* teal */
+    --panel-3:   #10b981;   /* emerald */
+    --accent:    #fbbf24;   /* amber — harvest highlight, used for glow/cursor */
+    --accent-2:  #38bdf8;   /* sky, secondary spark color */
+    --bg:        #f3f7f5;
+    --card:      #ffffff;
+    --border:    #e2e8e5;
+    --text:      #0f2019;
+    --text-soft: #5c6d66;
+  }
+
+  /* FIX: this block previously only overrode background/surface/primary/
+     text/border for dark mode, leaving --color-accent, --color-success,
+     --color-danger, --color-warning, and the shadow tokens at their LIGHT
+     values even when .dark was active. Meanwhile invoice-list.css had its
+     OWN competing :root/.dark block that DID override these — so which
+     value actually won depended purely on CSS build/import order, causing
+     dark mode to look "half-applied" and inconsistent. This is now the
+     single, complete source of truth; the duplicate block in
+     invoice-list.css has been removed. */
+  .dark {
+    --color-background: #0B0F1A;
+    --color-surface: #161B2E;
+    --color-primary: #818CF8;
+    --color-primary-dark: #6366F1;
+    --color-accent: #22D3EE;
+    --color-text-primary: #F1F5F9;
+    --color-text-secondary: #94A3B8;
+    --color-border: #2D3748;
+    --color-success: #34D399;
+    --color-danger: #F87171;
+    --color-warning: #FBBF24;
+    --shadow-premium: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+    --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-opacity-70 backdrop-blur-md border border-white/10;
+  }
+  
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+  
+  .premium-gradient {
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  position: relative; /* needed so the cursor-flow ::before layer below can anchor */
+}
+
+html, body {
+  height: 100%;
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-secondary);
+}
+
+/* Custom Pagination Styling */
+.custom-pagination .ngx-pagination {
+  @apply flex items-center justify-center gap-1 mt-6;
+}
+.custom-pagination .ngx-pagination li {
+  @apply rounded-lg transition-all;
+}
+.custom-pagination .ngx-pagination .current {
+  @apply bg-primary text-white font-bold px-3 py-1 !important;
+}
+.custom-pagination .ngx-pagination a {
+  @apply text-textSecondary px-3 py-1 rounded-lg !important;
+  transition: background-color 0.2s;
+}
+.custom-pagination .ngx-pagination a:hover {
+  background-color: rgba(99, 102, 241, 0.1) !important;
+}
+
+/* Modern Card Styling */
+.premium-card {
+  @apply bg-surface border border-border rounded-3xl p-6 shadow-soft hover:shadow-premium transition-all duration-300;
+}
+
+/* Interactive Elements */
+.hover-scale {
+  @apply transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98];
+}
+
+/* Mobile-First Layout Helpers */
+@media (max-width: 640px) {
+  .container-padding {
+    @apply px-4 py-6;
+  }
+}
+
+/* =========================================================
+   WIGRO LOGIN — cursor-flow ambient layer
+   Fixed background spotlight + drifting bokeh, driven by
+   --mx / --my custom properties set from cursor-effects.js.
+   Purely additive: doesn't touch any rule above.
+========================================================= */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(600px circle at var(--mx,50%) var(--my,20%), rgba(16,185,129,.16), transparent 60%),
+    radial-gradient(circle at 15% 20%, rgba(56,189,248,.10), transparent 40%),
+    radial-gradient(circle at 85% 15%, rgba(251,191,36,.10), transparent 38%),
+    radial-gradient(circle at 75% 85%, rgba(16,185,129,.12), transparent 42%),
+    radial-gradient(circle at 20% 80%, rgba(15,118,110,.12), transparent 40%);
+  background-size: 100% 100%, 180% 180%, 180% 180%, 180% 180%, 180% 180%;
+  transition: background-position .1s linear;
+  animation: bg-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes bg-drift {
+  0%   { background-position: var(--mx,50%) var(--my,20%), 0% 0%, 0% 0%, 0% 0%, 0% 0%; }
+  100% { background-position: var(--mx,50%) var(--my,20%), 100% 100%, 100% 100%, 100% 100%, 100% 100%; }
+}
+
+
+.cursor-dot.is-active { opacity: 1; }
+
+@media (pointer: coarse) {
+  .cursor-dot { display: none; }
+}
+
+
+@keyframes ripple-out {
+  0%   { transform: translate(-50%,-50%) scale(0); opacity: .9; }
+  70%  { opacity: .5; }
+  100% { transform: translate(-50%,-50%) scale(9); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@media (max-width: 900px) {
+  body::before {
+    background-size: 100% 100%, 260% 260%, 260% 260%, 260% 260%, 260% 260%;
+    animation-duration: 20s;
+  }
+}
+/* =========================================================
+   ADVANCED CURSOR ENGINE — append this block to src/styles.css
+   Pairs with cursor-effects.ts. Replaces the earlier
+   .cursor-dot / .touch-ripple rules (remove those if present —
+   this supersedes them).
+========================================================= */
+
+/* hide the native cursor only once JS confirms it's running,
+   so a script failure never leaves the user with no cursor at all */
+body.has-custom-cursor,
+body.has-custom-cursor * {
+  cursor: none;
+}
+
+.cursor-trail-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+/* outer ring — lags behind the pointer, expands on magnetic hover / click */
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+  z-index: 9999;
+  transition: width .2s ease, height .2s ease, border-color .2s ease, opacity .2s ease;
+  will-change: transform;
+}
+
+.cursor-ring.is-clicking {
+  border-color: rgba(251, 191, 36, 0.9);
+}
+
+/* inner core — snaps quickly, small glowing dot */
+.cursor-core {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fbbf24, #10b981 70%);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform;
+}
+
+@media (pointer: coarse) {
+  .cursor-ring,
+  .cursor-core {
+    display: none;
+  }
+  body.has-custom-cursor,
+  body.has-custom-cursor * {
+    cursor: auto; /* never hide the cursor on touch devices */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-trail-canvas,
+  .cursor-ring,
+  .cursor-core {
+    display: none;
+  }
+}
