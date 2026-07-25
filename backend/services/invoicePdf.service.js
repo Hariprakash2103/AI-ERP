@@ -2,7 +2,6 @@ const fs = require("fs");
 const path = require("path");
 const PDFDocument = require("pdfkit");
 const numberToWords = require("number-to-words");
-const sizeOf = require("image-size");
 
 // ---- Static assets ----
 const LOGO_PATH = path.join(__dirname, "../public/logo.jpg");
@@ -10,6 +9,46 @@ const TAMIL_FONT_PATH = path.join(__dirname, "../fonts/NotoSansTamil-Regular.ttf
 
 const PAGE_MARGIN = 40;
 const RUPEE = "Rs."; // Helvetica has no ₹ glyph; switch to "₹" only when using the Tamil font, or embed a font with the glyph.
+
+// ==================== Lightweight JPEG dimension reader (replaces `image-size`) ====================
+// Only handles JPEG, which is all this file needs (LOGO_PATH is a .jpg).
+// Avoids adding an extra npm dependency that can go missing in production builds.
+function getJpegDimensions(filePath) {
+  const buffer = fs.readFileSync(filePath);
+
+  if (buffer[0] !== 0xff || buffer[1] !== 0xd8) {
+    throw new Error("Not a valid JPEG file");
+  }
+
+  let offset = 2;
+  while (offset < buffer.length) {
+    if (buffer[offset] !== 0xff) {
+      offset++;
+      continue;
+    }
+
+    const marker = buffer[offset + 1];
+
+    // SOF0, SOF1, SOF2 markers (baseline/progressive) contain the dimensions
+    const isSOF =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
+
+    if (isSOF) {
+      const height = buffer.readUInt16BE(offset + 5);
+      const width = buffer.readUInt16BE(offset + 7);
+      return { width, height };
+    }
+
+    // Skip this segment: next 2 bytes are the segment length (includes itself)
+    const segmentLength = buffer.readUInt16BE(offset + 2);
+    offset += 2 + segmentLength;
+  }
+
+  throw new Error("Could not find JPEG dimensions");
+}
 
 // ==================== Amount-in-words helpers (unchanged logic) ====================
 
@@ -214,7 +253,7 @@ function renderInvoice(doc, inv) {
   let logoH = logoW; // fallback if dimensions can't be read
   if (fs.existsSync(LOGO_PATH)) {
     try {
-      const dims = sizeOf(LOGO_PATH);
+      const dims = getJpegDimensions(LOGO_PATH);
       logoH = logoW * (dims.height / dims.width);
     } catch (e) {
       // keep fallback square assumption if the file can't be probed
