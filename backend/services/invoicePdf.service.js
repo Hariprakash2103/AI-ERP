@@ -11,7 +11,7 @@ const PAGE_MARGIN = 40;
 const RUPEE = "Rs."; // Helvetica has no ₹ glyph; switch to "₹" only when using the Tamil font, or embed a font with the glyph.
 
 // ==================== Amount-in-words helpers (unchanged logic) ====================
-
+   
 function amountInWords(amount) {
   if (!amount || isNaN(amount)) return "Zero";
 
