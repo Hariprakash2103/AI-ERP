@@ -5,7 +5,7 @@ const numberToWords = require("number-to-words");
 
 // ---- Static assets ----
 const LOGO_PATH = path.join(__dirname, "../public/logo.png");
-const TAMIL_FONT_PATH = path.join(__dirname, "../public/fonts/NotoSansTamil-Regular.ttf");
+const TAMIL_FONT_PATH = path.join(__dirname, "../fonts/NotoSansTamil-Regular.ttf");
  
 const PAGE_MARGIN = 40;
 const RUPEE = "Rs."; // Helvetica has no ₹ glyph; switch to "₹" only when using the Tamil font, or embed a font with the glyph.
