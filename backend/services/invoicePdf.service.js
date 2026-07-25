@@ -5,7 +5,7 @@ const numberToWords = require("number-to-words");
 const sizeOf = require("image-size");
 
 // ---- Static assets ----
-const LOGO_PATH = path.join(__dirname, "../public/logo.jpeg");
+const LOGO_PATH = path.join(__dirname, "../public/logo.jpg");
 const TAMIL_FONT_PATH = path.join(__dirname, "../fonts/NotoSansTamil-Regular.ttf");
 
 const PAGE_MARGIN = 40;
