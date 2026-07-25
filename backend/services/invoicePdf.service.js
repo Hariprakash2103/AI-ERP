@@ -4,7 +4,7 @@ const PDFDocument = require("pdfkit");
 const numberToWords = require("number-to-words");
 
 // ---- Static assets ----
-const LOGO_PATH = path.join(__dirname, "../public/logo.jpg");
+const LOGO_PATH = path.join(__dirname, "../public/logo.jpeg");
 const TAMIL_FONT_PATH = path.join(__dirname, "../fonts/NotoSansTamil-Regular.ttf");
 
 const PAGE_MARGIN = 40;
