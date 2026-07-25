@@ -1,9 +1,11 @@
 const PDFDocument = require("pdfkit");
-const { renderInvoice } = require("../services/invoicePdf.service.js");
+const { renderInvoice } = require("../services/invoicePdf.service");
 
 exports.generateInvoicePDF = async (req, res) => {
+  const t0 = Date.now();
   try {
     const inv = req.body;
+    console.log(`[PDF] request body received at +${Date.now() - t0}ms, products: ${(inv.products || []).length}`);
 
     const doc = new PDFDocument({
       size: "A4",
@@ -27,11 +29,17 @@ exports.generateInvoicePDF = async (req, res) => {
       }
     });
 
+    console.log(`[PDF] starting renderInvoice at +${Date.now() - t0}ms`);
     renderInvoice(doc, inv);
+    console.log(`[PDF] renderInvoice returned at +${Date.now() - t0}ms`);
 
     doc.end();
+
+    res.on("finish", () => {
+      console.log(`[PDF] response fully sent at +${Date.now() - t0}ms`);
+    });
   } catch (err) {
-    console.error("PDF ERROR:", err);
+    console.error("PDF ERROR:", err, `at +${Date.now() - t0}ms`);
     if (!res.headersSent) {
       res.status(500).send("PDF generation failed");
     }
