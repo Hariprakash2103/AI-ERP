@@ -2,16 +2,17 @@ const fs = require("fs");
 const path = require("path");
 const PDFDocument = require("pdfkit");
 const numberToWords = require("number-to-words");
+const sizeOf = require("image-size");
 
 // ---- Static assets ----
-const LOGO_PATH = path.join(__dirname, "../public/logo.png");
+const LOGO_PATH = path.join(__dirname, "../public/logo.jpg");
 const TAMIL_FONT_PATH = path.join(__dirname, "../fonts/NotoSansTamil-Regular.ttf");
- 
+
 const PAGE_MARGIN = 40;
 const RUPEE = "Rs."; // Helvetica has no ₹ glyph; switch to "₹" only when using the Tamil font, or embed a font with the glyph.
 
 // ==================== Amount-in-words helpers (unchanged logic) ====================
-   
+
 function amountInWords(amount) {
   if (!amount || isNaN(amount)) return "Zero";
 
@@ -29,6 +30,11 @@ function amountInWords(amount) {
 
 function amountInWordsTamil(num) {
   if (!num) return "பூஜ்யம்";
+
+  // Guard against decimals (e.g. 1220.50 from GST/2 math) — without this,
+  // the final remainder branch can hit ones[0.5] and silently emit "undefined".
+  num = Math.round(num);
+  if (num === 0) return "பூஜ்யம்";
 
   const ones = ["பூஜ்யம்","ஒன்று","இரண்டு","மூன்று","நான்கு","ஐந்து","ஆறு","ஏழு","எட்டு","ஒன்பது"];
   const tens = ["","பத்து","இருபது","முப்பது","நாற்பது","ஐம்பது","அறுபது","எழுபது","எண்பது","தொண்ணூறு"];
@@ -205,7 +211,14 @@ function renderInvoice(doc, inv) {
 
   // ---------- Header ----------
   const logoW = 90;
+  let logoH = logoW; // fallback if dimensions can't be read
   if (fs.existsSync(LOGO_PATH)) {
+    try {
+      const dims = sizeOf(LOGO_PATH);
+      logoH = logoW * (dims.height / dims.width);
+    } catch (e) {
+      // keep fallback square assumption if the file can't be probed
+    }
     doc.image(LOGO_PATH, PAGE_MARGIN, y, { width: logoW });
   }
 
@@ -219,7 +232,7 @@ function renderInvoice(doc, inv) {
 
   if (fs.existsSync(TAMIL_FONT_PATH)) {
     doc.font("Tamil").fontSize(14).fillColor("#1a1a1a")
-      .text("ஸ்ரீ ஹரி உர நிறுவனம்", companyX, cy, { width: companyW, align: "center" });
+      .text("விக்", companyX, cy, { width: companyW, align: "center" });
     cy = doc.y + 2;
   }
 
@@ -237,7 +250,7 @@ function renderInvoice(doc, inv) {
   cy = doc.y;
   doc.font("Helvetica-Bold").text("GSTIN: 33GFTPP1334G1Z9", companyX, cy, { width: companyW, align: "center" });
 
-  y = Math.max(doc.y, y + logoW) + 10;
+  y = Math.max(doc.y, y + logoH) + 10;
 
   doc.moveTo(PAGE_MARGIN, y).lineTo(pageWidth - PAGE_MARGIN, y).lineWidth(2).strokeColor("#2a2a2a").stroke();
   y += 15;
