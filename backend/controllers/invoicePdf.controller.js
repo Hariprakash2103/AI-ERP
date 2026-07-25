@@ -1,5 +1,5 @@
 const PDFDocument = require("pdfkit");
-const { renderInvoice } = require("../services/invoicePdf.service");
+const { renderInvoice } = require("../services/invoicePdf.service.js");
 
 exports.generateInvoicePDF = async (req, res) => {
   try {
