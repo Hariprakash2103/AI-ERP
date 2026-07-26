@@ -20,7 +20,7 @@ export class PurchaseListComponent implements OnInit {
   sortBy: string = '';
   totalAmount: number = 0;
 
-  selectedRange: string = 'thisMonth';
+  selectedRange: string = 'all';
   customStart: string = '';
   customEnd: string = '';
   editingId: string | null = null;
