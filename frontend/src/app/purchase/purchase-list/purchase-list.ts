@@ -35,6 +35,7 @@ export class PurchaseListComponent implements OnInit {
 
   // Dropdown options like Salesforce/QuickBooks
   dateOptions = [
+    { label: 'All', value: 'all' },
     { label: 'This Month', value: 'thisMonth' },
     { label: 'Last Month', value: 'lastMonth' },
     { label: 'This Quarter', value: 'thisQuarter' },
@@ -166,6 +167,9 @@ deletePurchase(id: string) {
     const now = new Date();
 
     switch (this.selectedRange) {
+        case 'all':
+      // leave start and end as null → no filtering applied
+      break;
       case 'thisMonth':
         start = new Date(now.getFullYear(), now.getMonth(), 1);
         end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
