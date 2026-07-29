@@ -2,10 +2,9 @@ const express = require('express');
 const router = express.Router();
 const Supplier = require('../models/supplier.model');
 const auth = require('../middleware/auth.middleware');
-const authorizePermission = require('../middleware/rbac.middleware');
 
 // Get all suppliers
-router.get('/', auth, authorizePermission('supplier.view'), async (req, res) => {
+router.get('/', auth, async (req, res) => {
   try {
     const suppliers = await Supplier.find();
     res.json(suppliers);
@@ -15,7 +14,7 @@ router.get('/', auth, authorizePermission('supplier.view'), async (req, res) => 
 });
 
 // Add supplier
-router.post('/', auth, authorizePermission('supplier.create'), async (req, res) => {
+router.post('/', auth, async (req, res) => {
   try {
     const supplier = new Supplier(req.body);
     await supplier.save();
@@ -26,7 +25,7 @@ router.post('/', auth, authorizePermission('supplier.create'), async (req, res) 
 });
 
 // Update supplier
-router.put('/:id', auth, authorizePermission('supplier.update'), async (req, res) => {
+router.put('/:id', auth, async (req, res) => {
   try {
     const supplier = await Supplier.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json(supplier);
@@ -36,7 +35,7 @@ router.put('/:id', auth, authorizePermission('supplier.update'), async (req, res
 });
 
 // Delete supplier
-router.delete('/:id', auth, authorizePermission('supplier.delete'), async (req, res) => {
+router.delete('/:id', auth, async (req, res) => {
   try {
     await Supplier.findByIdAndDelete(req.params.id);
     res.json({ message: 'Supplier deleted' });
