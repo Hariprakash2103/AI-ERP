@@ -41,12 +41,31 @@
     <!-- Products -->
     <div class="products-wrapper" *ngFor="let p of purchase.products; let i = index">
       <div class="product-row">
-        <div class="form-group">
+
+        <div class="form-group product-search-wrapper">
           <label>Product:</label>
-          <select [(ngModel)]="p.productId">
-            <option *ngFor="let prod of allProducts" [value]="prod._id">{{prod.itemName}}</option>
-          </select>
+          <input
+            type="text"
+            class="product-search-input"
+            [placeholder]="p.productId ? getSelectedProductName(i) : 'Search product...'"
+            [(ngModel)]="productSearch[i]"
+            name="productSearch{{i}}"
+            (input)="onProductSearch(i, productSearch[i])"
+            (focus)="onProductSearch(i, productSearch[i] || '')"
+            autocomplete="off"
+          />
+
+          <ul class="product-dropdown" *ngIf="activeRow === i && filteredProducts[i]?.length">
+            <li *ngFor="let prod of filteredProducts[i]" (click)="selectProduct(i, prod)">
+              {{ prod.itemName }}
+            </li>
+          </ul>
+
+          <div class="selected-tag" *ngIf="p.productId && activeRow !== i">
+            Selected: {{ getSelectedProductName(i) }}
+          </div>
         </div>
+
         <div class="form-group">
           <label>Quantity:</label>
           <input type="number" [(ngModel)]="p.qty" placeholder="Quantity">
@@ -67,5 +86,4 @@
     <button class="btn primary save-btn" (click)="save()">Save Purchase</button>
 
   </div>
-
 </div>
