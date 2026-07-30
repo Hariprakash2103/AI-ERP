@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, HostListener, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { PurchaseService } from '../purchase';
@@ -21,11 +21,17 @@ export class AddPurchaseComponent implements OnInit {
 
   newSupplier: any = { name: '', contact: '', address: '', gstNo: '' };
 
+  // Product search state (indexed by row)
+  productSearch: string[] = [];
+  filteredProducts: any[][] = [];
+  activeRow: number | null = null;
+
   constructor(
     private service: PurchaseService,
     private productService: ProductService,
     private supplierService: SupplierService,
-    private router: Router
+    private router: Router,
+    private elRef: ElementRef
   ) {}
 
   ngOnInit() {
@@ -42,11 +48,53 @@ export class AddPurchaseComponent implements OnInit {
   }
 
   addProduct() {
-    this.purchase.products.push({ qty: 1, sellPrice: 0 });
+    this.purchase.products.push({
+      productId: null,
+      qty: 1,
+      purchasePrice: 0,
+      sellPrice: 0
+    });
+    this.productSearch.push('');
+    this.filteredProducts.push([]);
   }
 
   removeProduct(i: number) {
     this.purchase.products.splice(i, 1);
+    this.productSearch.splice(i, 1);
+    this.filteredProducts.splice(i, 1);
+  }
+
+  // Called on typing in the product search box
+  onProductSearch(i: number, term: string) {
+    this.productSearch[i] = term;
+    this.activeRow = i;
+    const t = (term || '').trim().toLowerCase();
+    this.filteredProducts[i] = t
+      ? this.allProducts.filter(p => p.itemName?.toLowerCase().includes(t))
+      : this.allProducts.slice(0, 20); // capped preview list when box is empty
+  }
+
+  // Called when user clicks a product from the dropdown
+  selectProduct(i: number, product: any) {
+    this.purchase.products[i].productId = product._id;
+    this.productSearch[i] = product.itemName;
+    this.activeRow = null;
+  }
+
+  // Close dropdown if user clicks outside the component
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (!this.elRef.nativeElement.contains(event.target)) {
+      this.activeRow = null;
+    }
+  }
+
+  // Helper for the template to show the currently selected product's name
+  getSelectedProductName(i: number): string {
+    const p = this.purchase.products[i];
+    if (!p?.productId) return '';
+    const match = this.allProducts.find(prod => prod._id === p.productId);
+    return match ? match.itemName : '';
   }
 
   save() {
@@ -55,10 +103,10 @@ export class AddPurchaseComponent implements OnInit {
 
   addSupplier() {
     this.supplierService.addSupplier(this.newSupplier).subscribe((res: any) => {
-      this.suppliers.push(res);          // Add newly created supplier to dropdown
-      this.purchase.supplierId = res._id; // Select new supplier automatically
+      this.suppliers.push(res);
+      this.purchase.supplierId = res._id;
       this.newSupplier = { name: '', contact: '', address: '', gstNo: '' };
-      this.showSupplierForm = false;     // Hide supplier form
+      this.showSupplierForm = false;
     });
   }
 }
