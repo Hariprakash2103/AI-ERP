@@ -3,6 +3,34 @@
   <div class="page-header">
     <h1 class="page-title">Purchase List</h1>
     <div class="page-controls">
+
+      <!-- DOWNLOAD STATEMENT DROPDOWN -->
+      <div class="download-menu-wrapper">
+        <button (click)="toggleDownloadMenu()" class="btn secondary">
+          <span class="material-icons"></span> Download Statement
+        </button>
+
+        <div *ngIf="showDownloadMenu" class="download-menu">
+          <div class="download-menu-backdrop" (click)="closeDownloadMenu()"></div>
+          <div class="download-menu-panel">
+            <button (click)="downloadStatement('pdf')" class="download-option">
+              <span class="material-icons">picture_as_pdf</span>
+              <div>
+                <div class="download-option-title">Download as PDF</div>
+                <div class="download-option-sub">Formatted statement, ready to print or share</div>
+              </div>
+            </button>
+            <button (click)="downloadStatement('csv')" class="download-option">
+              <span class="material-icons">table_view</span>
+              <div>
+                <div class="download-option-title">Download as CSV</div>
+                <div class="download-option-sub">Open in Excel / Google Sheets</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <button (click)="addPurchase()" class="btn primary">
         <span class="material-icons"></span> Add Purchase
       </button>
@@ -149,6 +177,9 @@
           <td>
             <button (click)="startEdit(p._id)" class="btn secondary">Edit</button>
             <button (click)="deletePurchase(p._id)" class="btn danger">Delete</button>
+            <a [routerLink]="['/supplier-statements', p.supplierId?._id]" class="btn secondary" *ngIf="p.supplierId?._id">
+              <span class="material-icons" style="font-size:16px">receipt_long</span> Statement
+            </a>
           </td>
 
         </ng-template>
@@ -166,7 +197,8 @@
               <tr>
                 <th>Product</th>
                 <th>Qty</th>
-                <th>Rate</th>
+                <th>Purchase Price</th>
+                <th>Sell Price</th>
                 <th>Total</th>
               </tr>
             </thead>
@@ -175,7 +207,7 @@
 
               <tr *ngFor="let prod of p.products">
 
-                <td>{{ prod.productId?.itemName }}</td>
+                <td>{{ prod.productId?.itemName || prod.itemName }}</td>
 
                 <td *ngIf="editingId===p._id">
                   <input type="number" [(ngModel)]="prod.qty">
@@ -189,6 +221,13 @@
                 </td>
                 <td *ngIf="editingId!==p._id">
                   {{ prod.purchasePrice | currency:'INR' }}
+                </td>
+
+                <td *ngIf="editingId===p._id">
+                  <input type="number" [(ngModel)]="prod.sellPrice">
+                </td>
+                <td *ngIf="editingId!==p._id">
+                  {{ (prod.sellPrice || prod.productId?.rate || 0) | currency:'INR' }}
                 </td>
 
                 <td>
