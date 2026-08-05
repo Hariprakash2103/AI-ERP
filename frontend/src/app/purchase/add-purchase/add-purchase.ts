@@ -66,17 +66,20 @@ export class AddPurchaseComponent implements OnInit {
 
   // Called on typing in the product search box
   onProductSearch(i: number, term: string) {
-  this.productSearch[i] = term;
-  this.activeRow = i;
-  const t = (term || '').trim().toLowerCase();
-  this.filteredProducts[i] = t
-    ? this.allProducts.filter(p => p.itemName?.toLowerCase().includes(t))
-    : this.allProducts; // show all products when box is empty
-}
+    this.productSearch[i] = term;
+    this.activeRow = i;
+    const t = (term || '').trim().toLowerCase();
+    this.filteredProducts[i] = t
+      ? this.allProducts.filter(p => p.itemName?.toLowerCase().includes(t))
+      : this.allProducts; // show all products when box is empty
+  }
 
   // Called when user clicks a product from the dropdown
   selectProduct(i: number, product: any) {
     this.purchase.products[i].productId = product._id;
+    if (product.rate != null) {
+      this.purchase.products[i].sellPrice = product.rate;
+    }
     this.productSearch[i] = product.itemName;
     this.activeRow = null;
   }
