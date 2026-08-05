@@ -1,9 +1,11 @@
-import { Component, OnInit, NgZone } from '@angular/core';
+import { Component, OnInit, OnDestroy, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ProductService } from '../product';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgxPaginationModule } from 'ngx-pagination';
+import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
 import { LucideAngularModule, Search, Mic, Plus, Edit2, Trash2, X, Check, Filter, SlidersHorizontal, ArrowUpDown, Package, MapPin, TrendingUp } from 'lucide-angular';
 
 @Component({
@@ -12,7 +14,7 @@ import { LucideAngularModule, Search, Mic, Plus, Edit2, Trash2, X, Check, Filter
   imports: [CommonModule, RouterModule, NgxPaginationModule, FormsModule, LucideAngularModule],
   templateUrl: './product-list.html'
 })
-export class ProductListComponent implements OnInit {
+export class ProductListComponent implements OnInit, OnDestroy {
   readonly icons: any = { 
     Search, 
     Mic, 
@@ -47,6 +49,8 @@ export class ProductListComponent implements OnInit {
   recognition: any;
   showFilters = false;
 
+  private routerSub!: Subscription;
+
   constructor(
     private service: ProductService,
     private router: Router,
@@ -54,6 +58,25 @@ export class ProductListComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    this.loadProducts();
+
+    // Listen for navigation events so cached route updates data when navigated back to
+    this.routerSub = this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd)
+    ).subscribe((event: any) => {
+      if (event.urlAfterRedirects?.includes('/products') || event.url?.includes('/products')) {
+        this.loadProducts();
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    if (this.routerSub) {
+      this.routerSub.unsubscribe();
+    }
+  }
+
+  loadProducts() {
     this.service.getProducts().subscribe((res: any) => {
       this.products = res || [];
       this.categories = [...new Set(this.products.map((p: any) => p.category))].filter(Boolean) as string[];
@@ -144,6 +167,28 @@ export class ProductListComponent implements OnInit {
   }
 
   saveEdit(product: any) {
+    // 1. Inputs validation
+    if (!this.editCache.itemName || !this.editCache.itemName.trim()) {
+      alert('Product Name is required!');
+      return;
+    }
+    if (!this.editCache.category || !this.editCache.category.trim()) {
+      alert('Product Category is required!');
+      return;
+    }
+    if (this.editCache.qty === null || this.editCache.qty === undefined || this.editCache.qty < 0) {
+      alert('Stock Quantity must be 0 or greater!');
+      return;
+    }
+    if (this.editCache.rate === null || this.editCache.rate === undefined || this.editCache.rate < 0) {
+      alert('Unit Rate must be 0 or greater!');
+      return;
+    }
+    if (this.editCache.minQty === null || this.editCache.minQty === undefined || this.editCache.minQty < 0) {
+      alert('Min Quantity Alert limit must be 0 or greater!');
+      return;
+    }
+
     this.service.updateProduct(product._id, this.editCache).subscribe({
       next: (res) => {
         Object.assign(product, this.editCache); // Update reference with edited values
