@@ -12,34 +12,42 @@ const checkLowStock = require('../utils/stockAlert');
 =================================================== */
 router.post('/', auth, async (req, res) => {
   try {
-
     const { supplierId, invoiceDate, products, paymentStatus } = req.body;
 
     let totalValue = 0;
 
     for (let p of products) {
+      const targetId = p.productId?._id || p.productId;
+      if (!targetId) continue;
 
-      const prod = await Product.findById(p.productId);
+      const prod = await Product.findById(targetId);
 
       if (prod) {
+        const oldRate = prod.rate || 0;
+        const rawPrice = p.sellPrice !== undefined ? p.sellPrice : (p.rate !== undefined ? p.rate : p.sellingPrice);
+        const parsedPrice = Number(rawPrice);
+        const hasValidPrice = rawPrice !== undefined && rawPrice !== null && rawPrice !== '' && !isNaN(parsedPrice) && parsedPrice >= 0;
+        const updatedRate = hasValidPrice ? parsedPrice : oldRate;
+
+        prod.rate = updatedRate;
+        prod.qty = (prod.qty || 0) + Number(p.qty || 0);
+
         prod.history.push({
           date: new Date(),
-          oldRate: prod.rate,
-          newRate: p.sellPrice,
+          oldRate: oldRate,
+          newRate: updatedRate,
           changeReason: 'Purchase'
         });
 
-        prod.qty += p.qty;
         await prod.save();
 
         checkLowStock(prod)
           .catch(err => console.error('Stock alert failed:', err));
       }
 
-      totalValue += p.purchasePrice * p.qty;
+      totalValue += Number(p.purchasePrice || 0) * Number(p.qty || 0);
     }
 
-    // ✅ only added paymentStatus
     const purchase = new Purchase({
       supplierId,
       invoiceDate,
@@ -53,6 +61,7 @@ router.post('/', auth, async (req, res) => {
     res.json(purchase);
 
   } catch (err) {
+    console.error('Create Purchase Error:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -63,7 +72,6 @@ router.post('/', auth, async (req, res) => {
 =================================================== */
 router.get('/', auth, async (req, res) => {
   try {
-
     const purchases = await Purchase.find()
       .populate('supplierId', 'name contact')
       .populate('products.productId', 'itemName rate')
@@ -82,7 +90,6 @@ router.get('/', auth, async (req, res) => {
 =================================================== */
 router.put('/:id', auth, async (req, res) => {
   try {
-
     const { supplierId, invoiceDate, products, paymentStatus } = req.body;
 
     const oldPurchase = await Purchase.findById(req.params.id);
@@ -90,41 +97,52 @@ router.put('/:id', auth, async (req, res) => {
     if (!oldPurchase)
       return res.status(404).json({ error: 'Purchase not found' });
 
-
-    // rollback old qty
+    // 1. Rollback old qty
     for (let old of oldPurchase.products) {
-      const prod = await Product.findById(old.productId);
-      if (prod) {
-        prod.qty -= old.qty;
-        await prod.save();
+      const oldId = old.productId?._id || old.productId;
+      if (oldId) {
+        const prod = await Product.findById(oldId);
+        if (prod) {
+          prod.qty -= Number(old.qty || 0);
+          await prod.save();
+        }
       }
     }
 
     let totalValue = 0;
 
-    // apply new qty
+    // 2. Apply new qty & updated sell price
     for (let p of products) {
+      const targetId = p.productId?._id || p.productId;
+      if (!targetId) continue;
 
-      const prod = await Product.findById(p.productId);
+      const prod = await Product.findById(targetId);
 
       if (prod) {
+        const oldRate = prod.rate || 0;
+        const rawPrice = p.sellPrice !== undefined ? p.sellPrice : (p.rate !== undefined ? p.rate : p.sellingPrice);
+        const parsedPrice = Number(rawPrice);
+        const hasValidPrice = rawPrice !== undefined && rawPrice !== null && rawPrice !== '' && !isNaN(parsedPrice) && parsedPrice >= 0;
+        const updatedRate = hasValidPrice ? parsedPrice : oldRate;
+
+        prod.rate = updatedRate;
+        prod.qty = (prod.qty || 0) + Number(p.qty || 0);
+
         prod.history.push({
           date: new Date(),
-          oldRate: prod.rate,
-          newRate: p.sellPrice,
+          oldRate: oldRate,
+          newRate: updatedRate,
           changeReason: 'Purchase Update'
         });
 
-        prod.qty += p.qty;
         await prod.save();
 
         checkLowStock(prod)
           .catch(err => console.error('Stock alert failed:', err));
       }
 
-      totalValue += p.purchasePrice * p.qty;
+      totalValue += Number(p.purchasePrice || 0) * Number(p.qty || 0);
     }
-
 
     const updated = await Purchase.findByIdAndUpdate(
       req.params.id,
@@ -138,11 +156,12 @@ router.put('/:id', auth, async (req, res) => {
       { new: true }
     )
       .populate('supplierId', 'name')
-      .populate('products.productId', 'itemName');
+      .populate('products.productId', 'itemName rate');
 
     res.json(updated);
 
   } catch (err) {
+    console.error('Update Purchase Error:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -153,17 +172,19 @@ router.put('/:id', auth, async (req, res) => {
 =================================================== */
 router.delete('/:id', auth, async (req, res) => {
   try {
-
     const purchase = await Purchase.findById(req.params.id);
 
     if (!purchase)
       return res.status(404).json({ error: 'Purchase not found' });
 
     for (let p of purchase.products) {
-      const prod = await Product.findById(p.productId);
-      if (prod) {
-        prod.qty -= p.qty;
-        await prod.save();
+      const targetId = p.productId?._id || p.productId;
+      if (targetId) {
+        const prod = await Product.findById(targetId);
+        if (prod) {
+          prod.qty -= Number(p.qty || 0);
+          await prod.save();
+        }
       }
     }
 
@@ -195,7 +216,6 @@ router.get('/supplier', auth, async (req, res) => {
 =================================================== */
 router.post('/supplier', auth, async (req, res) => {
   try {
-
     const { name, contact, address, gstNo } = req.body;
 
     const supplier = new Supplier({
