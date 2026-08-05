@@ -4,32 +4,7 @@
     <h1 class="page-title">Purchase List</h1>
     <div class="page-controls">
 
-      <!-- DOWNLOAD STATEMENT DROPDOWN -->
-      <div class="download-menu-wrapper">
-        <button (click)="toggleDownloadMenu()" class="btn secondary">
-          <span class="material-icons"></span> Download Statement
-        </button>
 
-        <div *ngIf="showDownloadMenu" class="download-menu">
-          <div class="download-menu-backdrop" (click)="closeDownloadMenu()"></div>
-          <div class="download-menu-panel">
-            <button (click)="downloadStatement('pdf')" class="download-option">
-              <span class="material-icons">picture_as_pdf</span>
-              <div>
-                <div class="download-option-title">Download as PDF</div>
-                <div class="download-option-sub">Formatted statement, ready to print or share</div>
-              </div>
-            </button>
-            <button (click)="downloadStatement('csv')" class="download-option">
-              <span class="material-icons">table_view</span>
-              <div>
-                <div class="download-option-title">Download as CSV</div>
-                <div class="download-option-sub">Open in Excel / Google Sheets</div>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
 
       <button (click)="addPurchase()" class="btn primary">
         <span class="material-icons"></span> Add Purchase
