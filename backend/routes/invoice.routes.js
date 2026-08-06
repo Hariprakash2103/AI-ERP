@@ -95,7 +95,7 @@ router.get('/:id', auth, async (req, res) => {
 // PUT update invoice
 router.put('/:id', auth, async (req, res) => {
   try {
-    const { name, address, land, phone, email, products, status } = req.body;
+    const { name, address, land, phone, email, products, status, date } = req.body;
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
@@ -103,7 +103,7 @@ router.put('/:id', auth, async (req, res) => {
     for (let old of invoice.products) {
       const prod = await Product.findById(old.productId);
       if (prod) {
-        prod.qty += old.qty; // add back old qty
+        prod.qty += old.qty;
         await prod.save();
       }
     }
@@ -117,21 +117,15 @@ router.put('/:id', auth, async (req, res) => {
         await prod.save();
       }
       const baseValue = p.qty * p.rate;
-
-      // ✅ get GST from product
       const gstPercent = prod?.gst || 0;
-
       const gstAmount = (baseValue * gstPercent) / 100;
       const cgst = gstAmount / 2;
       const sgst = gstAmount / 2;
 
-      // ✅ attach GST fields
       p.gst = gstPercent;
       p.gstAmount = gstAmount;
       p.cgst = cgst;
       p.sgst = sgst;
-
-      // ✅ final total
       p.totalValue = baseValue + gstAmount;
 
       totalInvoiceValue += p.totalValue;
@@ -146,6 +140,9 @@ router.put('/:id', auth, async (req, res) => {
     invoice.status = status;
     invoice.products = products;
     invoice.totalInvoiceValue = totalInvoiceValue;
+    if (date) {
+      invoice.date = date;
+    }
 
     await invoice.save();
     res.json(invoice);
@@ -153,7 +150,6 @@ router.put('/:id', auth, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
 
 // DELETE invoice
 router.delete('/:id', auth, async (req, res) => {
