@@ -321,28 +321,36 @@ export class InvoiceListComponent implements OnInit {
   }
 
   saveInvoice(invoice: any) {
-    if (!invoice.name?.trim()) {
-      alert('Customer name is required!');
-      return;
-    }
-    if (!invoice.editDate) {
-      alert('Invoice date is required!');
-      return;
-    }
-    if (invoice.totalInvoiceValue === null || invoice.totalInvoiceValue === undefined || invoice.totalInvoiceValue < 0) {
-      alert('Total amount must be 0 or greater!');
-      return;
-    }
+  if (!invoice.name?.trim()) {
+    alert('Customer name is required!');
+    return;
+  }
+  if (!invoice.editDate) {
+    alert('Invoice date is required!');
+    return;
+  }
+  if (invoice.totalInvoiceValue === null || invoice.totalInvoiceValue === undefined || invoice.totalInvoiceValue < 0) {
+    alert('Total amount must be 0 or greater!');
+    return;
+  }
 
-    if (invoice.editDate) {
-      invoice.date = invoice.editDate;
-    }
-    const { isEditing, showProducts, editDate, dateLabel, parsedDate, statusClass, ...payload } = invoice;
-    this.service.updateInvoice(invoice._id, payload).subscribe(() => {
+  if (invoice.editDate) {
+    invoice.date = invoice.editDate;
+  }
+
+  const { isEditing, showProducts, editDate, dateLabel, parsedDate, statusClass, _id, ...payload } = invoice;
+
+  this.service.updateInvoice(invoice._id, payload).subscribe({
+    next: () => {
       invoice.isEditing = false;
       this.loadInvoices();
-    });
-  }
+    },
+    error: (err) => {
+      console.error('[InvoiceList] Failed to save invoice:', err);
+      alert('Failed to save changes. Please try again.');
+    }
+  });
+}
 
   cancelEdit(invoice: any) {
     invoice.isEditing = false;
