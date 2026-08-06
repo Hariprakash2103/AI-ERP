@@ -24,7 +24,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
   sortBy: string = '';
   totalAmount: number = 0;
 
-  selectedRange: string = 'thisMonth';
+  selectedRange: string = 'all';
   customStart: string = '';
   customEnd: string = '';
   editingId: string | null = null;
@@ -43,14 +43,15 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
   businessName: string = 'Your Business Name';
 
   dateOptions = [
-    { label: 'This Month', value: 'thisMonth' },
-    { label: 'Last Month', value: 'lastMonth' },
-    { label: 'This Quarter', value: 'thisQuarter' },
-    { label: 'Last Quarter', value: 'lastQuarter' },
-    { label: 'This Financial Year', value: 'thisFY' },
-    { label: 'Last Financial Year', value: 'lastFY' },
-    { label: 'Custom Range', value: 'custom' }
-  ];
+  { label: 'All', value: 'all' },
+  { label: 'This Month', value: 'thisMonth' },
+  { label: 'Last Month', value: 'lastMonth' },
+  { label: 'This Quarter', value: 'thisQuarter' },
+  { label: 'Last Quarter', value: 'lastQuarter' },
+  { label: 'This Financial Year', value: 'thisFY' },
+  { label: 'Last Financial Year', value: 'lastFY' },
+  { label: 'Custom Range', value: 'custom' }
+];
 
   private routerSub!: Subscription;
 
@@ -192,8 +193,14 @@ deletePurchase(id: string) {
     let start: Date | null = null;
     let end: Date | null = null;
     const now = new Date();
+    
 
     switch (this.selectedRange) {
+        case 'all':
+      // No date filtering — show every purchase
+      start = null;
+      end = null;
+      break;
       case 'thisMonth':
         start = new Date(now.getFullYear(), now.getMonth(), 1);
         end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
