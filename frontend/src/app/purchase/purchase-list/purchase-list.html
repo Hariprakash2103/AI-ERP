@@ -153,7 +153,7 @@
             <button (click)="startEdit(p._id)" class="btn secondary">Edit</button>
             <button (click)="deletePurchase(p._id)" class="btn danger">Delete</button>
             <a [routerLink]="['/supplier-statements', p.supplierId?._id]" class="btn secondary" *ngIf="p.supplierId?._id">
-              <span class="material-icons" style="font-size:16px">receipt_long</span> Statement
+              <span class="material-icons" style="font-size:16px"></span> Statement
             </a>
           </td>
 
