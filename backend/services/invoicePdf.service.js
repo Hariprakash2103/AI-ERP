@@ -271,7 +271,7 @@ function renderInvoice(doc, inv) {
 
   if (fs.existsSync(TAMIL_FONT_PATH)) {
     doc.font("Tamil").fontSize(14).fillColor("#1a1a1a")
-      .text("ஸ்ரீ ஹரி உர நிறுவனம்", companyX, cy, { width: companyW, align: "center" });
+      .text("ஸ்ரீ ஹரி பெர்டிலைசர்ஸ்", companyX, cy, { width: companyW, align: "center" });
     cy = doc.y + 2;
   }
 
