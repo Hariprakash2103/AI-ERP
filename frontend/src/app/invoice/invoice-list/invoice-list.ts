@@ -555,68 +555,145 @@ export class InvoiceListComponent implements OnInit {
     });
   }
 
-  generateGSTReport() {
+ generateGSTReport() {
 
-    const { start, end } = this.getDateRange();
+  const { start, end } = this.getDateRange();
 
-    if (!start || !end) {
-      alert('Please select valid date range');
-      return;
-    }
-
-    const filtered = this.invoices.filter(inv => {
-      if (!inv.parsedDate) return false;
-      return inv.parsedDate >= start && inv.parsedDate <= end;
-    });
-
-    const summary: any = {};
-
-    filtered.forEach(inv => {
-
-      (inv.products || []).forEach((p: any) => {
-
-        const name = p.name || p.itemName || "Item";
-        const hsn = p.hsn || p.hsnCode || "-";
-        const gst = Number(p.gst ?? p.gstRate ?? 0);
-
-        const qty = Number(p.qty || 0);
-        const rate = Number(p.rate || 0);
-
-        const taxable = qty * rate;
-        const gstAmount = (taxable * gst) / 100;
-        const cgst = gstAmount / 2;
-        const sgst = gstAmount / 2;
-        const total = taxable + gstAmount;
-
-        const key = `${name}_${hsn}_${gst}`;
-
-        if (!summary[key]) {
-          summary[key] = {
-            name,
-            hsn,
-            gst,
-            qty: 0,
-            rate,
-            taxable: 0,
-            cgst: 0,
-            sgst: 0,
-            total: 0
-          };
-        }
-
-        summary[key].qty += qty;
-        summary[key].taxable += taxable;
-        summary[key].cgst += cgst;
-        summary[key].sgst += sgst;
-        summary[key].total += total;
-      });
-    });
-
-    this.generateGSTPDF(summary, start, end);
+  if (!start || !end) {
+    alert('Please select valid date range');
+    return;
   }
 
-  generateGSTPDF(summary: any, start: Date, end: Date) {
+  const filtered = this.invoices.filter(inv => {
+    if (!inv.parsedDate) return false;
+    return inv.parsedDate >= start && inv.parsedDate <= end;
+  });
 
+  // Cancelled invoices still exist as records — they should count toward
+  // the invoice-number range and NOT be reported as "missing/deleted".
+  const isCancelled = (inv: any) => (inv.statusClass === 'cancelled' || inv.status?.toLowerCase() === 'cancelled');
+
+  const sortedByInvoiceNo = [...filtered].sort((a, b) => {
+    const pa = this.extractInvoiceNoParts(a.invoiceNo);
+    const pb = this.extractInvoiceNoParts(b.invoiceNo);
+    if (!pa || !pb) return 0;
+    if (pa.prefix !== pb.prefix) return pa.prefix.localeCompare(pb.prefix);
+    return pa.num - pb.num;
+  });
+
+  const firstInvoiceNo = sortedByInvoiceNo[0]?.invoiceNo || '-';
+  const lastInvoiceNo = sortedByInvoiceNo[sortedByInvoiceNo.length - 1]?.invoiceNo || '-';
+
+  // Numbers with no record at all in the range = deleted.
+  const missingInvoiceNos = this.getMissingInvoiceNos(sortedByInvoiceNo);
+
+  // Numbers with a record, but marked cancelled = cancelled (reported separately).
+  const cancelledInvoiceNos = sortedByInvoiceNo
+    .filter(isCancelled)
+    .map(inv => inv.invoiceNo);
+
+  // Cancelled invoices shouldn't contribute taxable value/GST to the summary.
+  const summary: any = {};
+
+  filtered.filter(inv => !isCancelled(inv)).forEach(inv => {
+
+    (inv.products || []).forEach((p: any) => {
+
+      const name = p.name || p.itemName || "Item";
+      const hsn = p.hsn || p.hsnCode || "-";
+      const gst = Number(p.gst ?? p.gstRate ?? 0);
+
+      const qty = Number(p.qty || 0);
+      const rate = Number(p.rate || 0);
+
+      const taxable = qty * rate;
+      const gstAmount = (taxable * gst) / 100;
+      const cgst = gstAmount / 2;
+      const sgst = gstAmount / 2;
+      const total = taxable + gstAmount;
+
+      const key = `${name}_${hsn}_${gst}`;
+
+      if (!summary[key]) {
+        summary[key] = {
+          name,
+          hsn,
+          gst,
+          qty: 0,
+          rate,
+          taxable: 0,
+          cgst: 0,
+          sgst: 0,
+          total: 0
+        };
+      }
+
+      summary[key].qty += qty;
+      summary[key].taxable += taxable;
+      summary[key].cgst += cgst;
+      summary[key].sgst += sgst;
+      summary[key].total += total;
+    });
+  });
+
+  this.generateGSTPDF(summary, start, end, firstInvoiceNo, lastInvoiceNo, missingInvoiceNos, cancelledInvoiceNos);
+}
+
+  private extractInvoiceNoParts(invoiceNo: string | undefined | null): { prefix: string; num: number; digits: number } | null {
+    if (!invoiceNo) return null;
+    const match = String(invoiceNo).match(/^(.*?)(\d+)$/);
+    if (!match) return null;
+    const [, prefix, numStr] = match;
+    return { prefix, num: Number(numStr), digits: numStr.length };
+  }
+
+  /**
+   * Given invoices already sorted by invoice number (within a single
+   * prefix), finds numeric gaps in the sequence — invoice numbers that
+   * should exist between the first and last but have no record at all.
+   * These represent deleted invoices (as opposed to cancelled ones, which
+   * still have a record). Numbers are re-padded to match the original
+   * digit width (e.g. "0007", not "7").
+   */
+  private getMissingInvoiceNos(sortedInvoices: any[]): string[] {
+    const missing: string[] = [];
+    const parts = sortedInvoices
+      .map(inv => ({ inv, parsed: this.extractInvoiceNoParts(inv.invoiceNo) }))
+      .filter(p => p.parsed !== null) as { inv: any; parsed: { prefix: string; num: number; digits: number } }[];
+
+    if (parts.length < 2) return missing;
+
+    // Group by prefix so gap-detection never crosses e.g. "INV-" vs "WGT-" numbering.
+    const byPrefix = new Map<string, { num: number; digits: number }[]>();
+    parts.forEach(({ parsed }) => {
+      if (!byPrefix.has(parsed.prefix)) byPrefix.set(parsed.prefix, []);
+      byPrefix.get(parsed.prefix)!.push({ num: parsed.num, digits: parsed.digits });
+    });
+
+    byPrefix.forEach((entries, prefix) => {
+      entries.sort((a, b) => a.num - b.num);
+      const digits = entries[0].digits;
+      for (let i = 1; i < entries.length; i++) {
+        const prev = entries[i - 1].num;
+        const curr = entries[i].num;
+        for (let n = prev + 1; n < curr; n++) {
+          missing.push(`${prefix}${String(n).padStart(digits, '0')}`);
+        }
+      }
+    });
+
+    return missing;
+  }
+
+  generateGSTPDF(
+    summary: any,
+    start: Date,
+    end: Date,
+    firstInvoiceNo: string,
+    lastInvoiceNo: string,
+    missingInvoiceNos: string[] = [],
+    cancelledInvoiceNos: string[] = []
+  ) {
     const doc = new jsPDF("p", "mm", "a4");
     const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -630,11 +707,9 @@ export class InvoiceListComponent implements OnInit {
     doc.rect(0, 0, pageWidth, 32, "F");
 
     const logo = "/assets/logo.png";
-    // LOGO WHITE BOX
     doc.setFillColor(255, 255, 255);
     doc.roundedRect(12, 5, 26, 22, 2, 2, "F");
 
-    // LOGO IMAGE
     try {
       doc.addImage(logo, "PNG", 14, 7, 22, 18);
     } catch (e) {
@@ -655,17 +730,14 @@ export class InvoiceListComponent implements OnInit {
     doc.text("GSTIN: 33GFTPP1334G1Z9", pageWidth / 2, 26, { align: "center" });
 
     doc.setTextColor(0);
-
     y = 42;
 
     // ================= REPORT TITLE =================
     doc.setFillColor(245, 247, 250);
     doc.rect(14, y - 6, pageWidth - 28, 12, "F");
-
     doc.setFont("helvetica", "bold");
     doc.setFontSize(15);
     doc.text("SALES GST REPORT", pageWidth / 2, y, { align: "center" });
-
     y += 8;
 
     doc.setFontSize(10);
@@ -676,15 +748,57 @@ export class InvoiceListComponent implements OnInit {
       y,
       { align: "center" }
     );
+    y += 6;
 
-    y += 10;
+    // Invoice number range for this period
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text(
+      `Invoice No: ${firstInvoiceNo}  to  ${lastInvoiceNo}`,
+      pageWidth / 2,
+      y,
+      { align: "center" }
+    );
+
+    // Deleted invoice numbers (no record at all in the range)
+    if (missingInvoiceNos.length > 0) {
+      y += 5;
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(8);
+      doc.setTextColor(180, 30, 30);
+
+      const noteText = `Note: ${missingInvoiceNos.length} invoice number(s) missing from this range (deleted): ${missingInvoiceNos.join(', ')}`;
+      const wrapped = doc.splitTextToSize(noteText, pageWidth - 28);
+      doc.text(wrapped, pageWidth / 2, y, { align: "center" });
+
+      y += wrapped.length * 4;
+      doc.setTextColor(0);
+      doc.setFont("helvetica", "normal");
+    }
+
+    // Cancelled invoice numbers (record exists, excluded from totals)
+    if (cancelledInvoiceNos.length > 0) {
+      y += 5;
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(8);
+      doc.setTextColor(150, 100, 0);
+
+      const cancelNoteText = `Note: ${cancelledInvoiceNos.length} invoice(s) cancelled (excluded from totals): ${cancelledInvoiceNos.join(', ')}`;
+      const wrappedCancel = doc.splitTextToSize(cancelNoteText, pageWidth - 28);
+      doc.text(wrappedCancel, pageWidth / 2, y, { align: "center" });
+
+      y += wrappedCancel.length * 4;
+      doc.setTextColor(0);
+      doc.setFont("helvetica", "normal");
+    }
+
+    y += 6;
 
     // ================= PRODUCT TABLE =================
     const productRows: any[] = [];
     const gstSummary: any = {};
 
     Object.values(summary).forEach((p: any) => {
-
       productRows.push([
         p.name,
         p.hsn,
@@ -696,16 +810,9 @@ export class InvoiceListComponent implements OnInit {
         `Rs ${p.sgst.toFixed(2)}`,
         `Rs ${p.total.toFixed(2)}`
       ]);
-
       if (!gstSummary[p.gst]) {
-        gstSummary[p.gst] = {
-          taxable: 0,
-          cgst: 0,
-          sgst: 0,
-          totalGST: 0
-        };
+        gstSummary[p.gst] = { taxable: 0, cgst: 0, sgst: 0, totalGST: 0 };
       }
-
       gstSummary[p.gst].taxable += p.taxable;
       gstSummary[p.gst].cgst += p.cgst;
       gstSummary[p.gst].sgst += p.sgst;
@@ -715,36 +822,14 @@ export class InvoiceListComponent implements OnInit {
     autoTable(doc, {
       startY: y,
       head: [[
-        "Product",
-        "HSN",
-        "Qty",
-        "Rate",
-        "Taxable Value",
-        "GST %",
-        "CGST",
-        "SGST",
-        "Total Amount"
+        "Product", "HSN", "Qty", "Rate", "Taxable Value",
+        "GST %", "CGST", "SGST", "Total Amount"
       ]],
       body: productRows,
-
       theme: "grid",
-
-      styles: {
-        fontSize: 9,
-        cellPadding: 3,
-        halign: "center"
-      },
-
-      headStyles: {
-        fillColor: [32, 55, 100],
-        textColor: 255,
-        fontStyle: "bold"
-      },
-
-      alternateRowStyles: {
-        fillColor: [248, 249, 252]
-      },
-
+      styles: { fontSize: 9, cellPadding: 3, halign: "center" },
+      headStyles: { fillColor: [32, 55, 100], textColor: 255, fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [248, 249, 252] },
       tableLineColor: [200, 200, 200],
       tableLineWidth: 0.2
     });
@@ -755,14 +840,11 @@ export class InvoiceListComponent implements OnInit {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.text("GST Rate Summary", 14, y);
-
     y += 4;
 
     const gstRows: any[] = [];
-
     Object.keys(gstSummary).forEach(gst => {
       const g = gstSummary[gst];
-
       gstRows.push([
         `${gst}%`,
         `Rs ${g.taxable.toFixed(2)}`,
@@ -774,32 +856,12 @@ export class InvoiceListComponent implements OnInit {
 
     autoTable(doc, {
       startY: y,
-      head: [[
-        "GST %",
-        "Taxable Value",
-        "CGST",
-        "SGST",
-        "Total GST"
-      ]],
+      head: [["GST %", "Taxable Value", "CGST", "SGST", "Total GST"]],
       body: gstRows,
-
       theme: "grid",
-
-      styles: {
-        fontSize: 9,
-        cellPadding: 3,
-        halign: "center"
-      },
-
-      headStyles: {
-        fillColor: [22, 163, 74],
-        textColor: 255,
-        fontStyle: "bold"
-      },
-
-      alternateRowStyles: {
-        fillColor: [244, 252, 246]
-      }
+      styles: { fontSize: 9, cellPadding: 3, halign: "center" },
+      headStyles: { fillColor: [22, 163, 74], textColor: 255, fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [244, 252, 246] }
     });
 
     y = (doc as any).lastAutoTable.finalY + 14;
@@ -811,7 +873,6 @@ export class InvoiceListComponent implements OnInit {
     let totalTaxable = 0;
     let totalGST = 0;
     let grandTotal = 0;
-
     Object.values(summary).forEach((p: any) => {
       totalTaxable += p.taxable;
       totalGST += (p.cgst + p.sgst);
@@ -822,24 +883,17 @@ export class InvoiceListComponent implements OnInit {
     doc.setFontSize(11);
     doc.text(`Total Taxable Value : Rs ${totalTaxable.toFixed(2)}`, 18, y);
     doc.text(`Total GST : Rs ${totalGST.toFixed(2)}`, 18, y + 7);
-
     doc.setFontSize(14);
     doc.text(`Grand Total (Incl GST) : Rs ${grandTotal.toFixed(2)}`, 18, y + 15);
 
     // ================= FOOTER =================
     doc.setDrawColor(180);
     doc.line(14, 285, pageWidth - 14, 285);
-
     doc.setFont("helvetica", "italic");
     doc.setFontSize(9);
-    doc.text(
-      "Generated by GST Billing System",
-      pageWidth / 2,
-      290,
-      { align: "center" }
-    );
-    const filename=`WGT_GST_Report-${formatDate(start)}-to-${formatDate(end)}.pdf`;
+    doc.text("Generated by GST Billing System", pageWidth / 2, 290, { align: "center" });
 
+    const filename = `WGT_GST_Report-${formatDate(start)}-to-${formatDate(end)}.pdf`;
     doc.save(filename);
   }
 }
