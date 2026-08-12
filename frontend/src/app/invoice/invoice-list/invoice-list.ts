@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +10,7 @@ import autoTable from 'jspdf-autotable';
 import { NotoSansTamilBase64 } from "../../../assets/fonts/font-base64";
 import { environment } from '../../../environments/environment';
 import { LucideAngularModule, Plus, Download, Search, FileText, ChevronUp, ChevronDown, Trash2, Phone, Edit2, Check, X } from 'lucide-angular';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subject, takeUntil } from 'rxjs';
 
 @Component({
   selector: 'app-invoice-list',
@@ -29,8 +29,10 @@ import { forkJoin } from 'rxjs';
   styleUrls: ['./invoice-list.css'],
   encapsulation: ViewEncapsulation.None
 })
-export class InvoiceListComponent implements OnInit {
+export class InvoiceListComponent implements OnInit, OnDestroy {
   readonly icons = { Plus, Download, Search, FileText, ChevronUp, ChevronDown, Trash2, Phone, Edit2, Check, X };
+
+  private destroy$ = new Subject<void>();
 
   invoices: any[] = [];
   filteredInvoices: any[] = [];
@@ -43,7 +45,6 @@ export class InvoiceListComponent implements OnInit {
   customEnd: string = '';
 
   invoiceDate: string = '';
-  invoiceCounterKey = 'invoiceCounter';
 
   // Density & Pagination
   page: number = 1;
@@ -57,9 +58,7 @@ export class InvoiceListComponent implements OnInit {
   paidCount: number = 0;
   pendingCount: number = 0;
 
-  // Sorting
-  sortField: string = '';
-  sortDirection: string = 'asc';
+  // Sorting (driven off `selectedSort`, which matches a label in `sortOptions`)
   selectedSort = 'All (Default)';
 
   sortOptions = [
@@ -88,6 +87,12 @@ export class InvoiceListComponent implements OnInit {
   tempShipping: any = {};
   currentInvoice: any;
 
+  // Fields added onto every invoice by normalizeInvoice() for UI purposes only.
+  // Anything sent back to the server must have these stripped first.
+  private static readonly UI_ONLY_FIELDS = [
+    'isEditing', 'showProducts', 'editDate', 'dateLabel', 'parsedDate', 'statusClass'
+  ];
+
   constructor(
     private service: InvoiceService,
     private router: Router,
@@ -99,40 +104,33 @@ export class InvoiceListComponent implements OnInit {
     this.loadInvoices();
   }
 
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
   loadInvoices() {
-    this.service.getInvoices().subscribe((res: any) => {
-      this.invoices = res.map((inv: any) => this.normalizeInvoice(inv));
-      this.applyFilters();
-      this.debugMissingFields();
-      // Explicitly trigger change detection here. Without this, the table
-      // can sit populated-but-unrendered until some unrelated DOM event
-      // (e.g. a click) causes Angular to run change detection anyway.
-      // Safe to call whether the app uses zone.js or zoneless change
-      // detection. Wrapped in try/catch: normalizeInvoice() below already
-      // removes the most common cause of a mid-render throw (bad date
-      // values hitting the date pipe), but this catch is a last-resort
-      // safety net so one malformed record can never silently blank out
-      // every row that comes after it in the list again.
-      try {
-        this.cdr.detectChanges();
-      } catch (err) {
-        console.error('[InvoiceList] detectChanges threw — a template binding is still throwing on some row. See error below:', err);
-      }
-    });
+    this.service.getInvoices()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((res: any) => {
+        this.invoices = res.map((inv: any) => this.normalizeInvoice(inv));
+        this.applyFilters();
+        this.debugMissingFields();
+        // Explicitly trigger change detection here. Without this, the table
+        // can sit populated-but-unrendered until some unrelated DOM event
+        // (e.g. a click) causes Angular to run change detection anyway.
+        try {
+          this.cdr.detectChanges();
+        } catch (err) {
+          console.error('[InvoiceList] detectChanges threw — a template binding is still throwing on some row. See error below:', err);
+        }
+      });
   }
 
   /**
    * Normalizes a raw invoice record ONCE, right when it's loaded, so every
    * field the template touches is guaranteed to be a safe, already-parsed
-   * value. This is the key fix for "some rows render blank while others
-   * are fine": previously the template fed raw, possibly-dirty backend
-   * values (e.g. an unparseable `date` string) directly into Angular's
-   * built-in pipes (`| date`). If a pipe throws on bad input mid-render,
-   * Angular aborts the rest of that change-detection pass — every row
-   * AFTER the bad one in DOM order never gets its bindings applied, and
-   * sits visually blank until some later, unrelated CD cycle happens to
-   * patch it. Precomputing everything here means the template can never
-   * hand a pipe something it can't parse.
+   * value.
    */
   private normalizeInvoice(inv: any): any {
     const parsedDate = this.safeParseDate(inv.date);
@@ -150,9 +148,29 @@ export class InvoiceListComponent implements OnInit {
     };
   }
 
-  /** Parses a date value defensively; returns null instead of throwing or producing an Invalid Date. */
+  /**
+   * Parses a date value defensively; returns null instead of throwing or
+   * producing an Invalid Date.
+   *
+   * IMPORTANT: date-only strings ("2026-07-31") are parsed as LOCAL midnight,
+   * not UTC midnight. `new Date("2026-07-31")` parses as UTC, which — once
+   * compared against range boundaries built with `new Date(y, m, d)` (local
+   * time) — can push a record onto the wrong side of a month/quarter
+   * boundary depending on the browser's timezone offset. Parsing everything
+   * on the same local-time basis is what fixes the "July shows 31 days"
+   * type of bug.
+   */
   private safeParseDate(value: any): Date | null {
     if (!value) return null;
+
+    if (typeof value === 'string') {
+      const dateOnly = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (dateOnly) {
+        const [, y, m, d] = dateOnly;
+        return new Date(Number(y), Number(m) - 1, Number(d));
+      }
+    }
+
     const d = new Date(value);
     return isNaN(d.getTime()) ? null : d;
   }
@@ -160,6 +178,28 @@ export class InvoiceListComponent implements OnInit {
   /** Formats a known-valid Date the same way the template used to via `| date:'MMMM d, y'`. */
   private formatDateLabel(d: Date): string {
     return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  /**
+   * Formats a Date as YYYY-MM-DD using LOCAL time (for <input type="date">
+   * binding). Do NOT use toISOString().substring(0,10) for this — that
+   * converts to UTC first and can silently shift the date by a day.
+   */
+  private toDateInputValue(d: Date | null): string {
+    if (!d) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  /** Strips the UI-only fields normalizeInvoice() adds, so the server never receives them. */
+  private stripUiFields(inv: any): any {
+    const clone = { ...inv };
+    for (const field of InvoiceListComponent.UI_ONLY_FIELDS) {
+      delete clone[field];
+    }
+    return clone;
   }
 
   /** trackBy for the invoice *ngFor — keeps Angular's DOM diffing keyed on a stable id
@@ -172,10 +212,6 @@ export class InvoiceListComponent implements OnInit {
   /**
    * One-time console diagnostic: flags any invoice missing the fields the
    * table depends on (invoiceNo, date, name, status, totalInvoiceValue).
-   * If most/all invoices except the newest are missing these, it confirms
-   * this is a data-completeness issue in the backend/DB rather than a
-   * frontend bug — likely older records created before these fields were
-   * part of the invoice-creation flow.
    */
   private debugMissingFields(): void {
     const criticalFields = ['invoiceNo', 'date', 'name', 'status', 'totalInvoiceValue'];
@@ -209,16 +245,31 @@ export class InvoiceListComponent implements OnInit {
         start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         end = new Date(now.getFullYear(), now.getMonth(), 0);
         break;
+      // Quarters are aligned to the April–March financial year used by
+      // thisFY/lastFY below (Q1 = Apr–Jun, Q2 = Jul–Sep, Q3 = Oct–Dec,
+      // Q4 = Jan–Mar), not the calendar year. Change this if the business
+      // actually wants calendar-year quarters instead.
       case 'thisQuarter': {
-        const q = Math.floor(now.getMonth() / 3);
-        start = new Date(now.getFullYear(), q * 3, 1);
-        end = new Date(now.getFullYear(), (q + 1) * 3, 0);
+        const fyMonth = (now.getMonth() + 9) % 12; // shift so April = 0
+        const q = Math.floor(fyMonth / 3);
+        const fyStartYear = now.getMonth() < 3 ? now.getFullYear() - 1 : now.getFullYear();
+        const qStartMonth = (3 + q * 3) % 12;
+        const qStartYear = qStartMonth < 3 && q === 3 ? fyStartYear + 1 : fyStartYear;
+        start = new Date(qStartYear, qStartMonth, 1);
+        end = new Date(qStartYear, qStartMonth + 3, 0);
         break;
       }
       case 'lastQuarter': {
-        const lq = Math.floor(now.getMonth() / 3) - 1;
-        start = new Date(now.getFullYear(), lq * 3, 1);
-        end = new Date(now.getFullYear(), (lq + 1) * 3, 0);
+        const fyMonth = (now.getMonth() + 9) % 12;
+        const q = Math.floor(fyMonth / 3) - 1;
+        const fyStartYear = now.getMonth() < 3 ? now.getFullYear() - 1 : now.getFullYear();
+        let qIndex = q;
+        let effFyStartYear = fyStartYear;
+        if (qIndex < 0) { qIndex = 3; effFyStartYear -= 1; }
+        const qStartMonth = (3 + qIndex * 3) % 12;
+        const qStartYear = qStartMonth < 3 ? effFyStartYear + 1 : effFyStartYear;
+        start = new Date(qStartYear, qStartMonth, 1);
+        end = new Date(qStartYear, qStartMonth + 3, 0);
         break;
       }
       case 'thisFY': {
@@ -234,10 +285,14 @@ export class InvoiceListComponent implements OnInit {
         break;
       }
       case 'custom':
+        // Parse the <input type="date"> strings ("YYYY-MM-DD") as LOCAL
+        // dates, not via `new Date(string)` (which is UTC) — keeps this in
+        // sync with safeParseDate() above.
         if (this.customStart && this.customEnd) {
-          start = new Date(this.customStart);
-          end = new Date(this.customEnd);
-          end.setHours(23, 59, 59, 999);
+          const [sy, sm, sd] = this.customStart.split('-').map(Number);
+          const [ey, em, ed] = this.customEnd.split('-').map(Number);
+          start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+          end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
         }
         break;
       case 'all':
@@ -269,11 +324,10 @@ export class InvoiceListComponent implements OnInit {
     const { start, end } = this.getDateRange();
     if (start && end) {
       data = data.filter(inv => {
-        // Uses the pre-parsed date from normalizeInvoice() instead of
-        // re-parsing `inv.date` here. Invoices with no valid date are
-        // kept visible (rather than silently excluded) so a data gap
-        // shows up as an obviously-incomplete row instead of just
-        // vanishing from every date-range filter without explanation.
+        // Invoices with no valid date are kept visible (rather than
+        // silently excluded) so a data gap shows up as an obviously
+        // incomplete row instead of just vanishing from every
+        // date-range filter without explanation.
         if (!inv.parsedDate) return true;
         return inv.parsedDate >= start && inv.parsedDate <= end;
       });
@@ -316,45 +370,56 @@ export class InvoiceListComponent implements OnInit {
   }
 
   editInvoice(invoice: any) {
-    invoice.editDate = invoice.date ? new Date(invoice.date).toISOString().substring(0, 10) : '';
+    // Keep a per-row backup so cancelEdit() can restore just this row
+    // instead of reloading (and discarding edits on) every other row.
+    invoice._backup = this.stripUiFields(invoice);
+    invoice.editDate = this.toDateInputValue(invoice.parsedDate);
     invoice.isEditing = true;
   }
 
   saveInvoice(invoice: any) {
-  if (!invoice.name?.trim()) {
-    alert('Customer name is required!');
-    return;
-  }
-  if (!invoice.editDate) {
-    alert('Invoice date is required!');
-    return;
-  }
-  if (invoice.totalInvoiceValue === null || invoice.totalInvoiceValue === undefined || invoice.totalInvoiceValue < 0) {
-    alert('Total amount must be 0 or greater!');
-    return;
-  }
-
-  if (invoice.editDate) {
-    invoice.date = invoice.editDate;
-  }
-
-  const { isEditing, showProducts, editDate, dateLabel, parsedDate, statusClass, _id, ...payload } = invoice;
-
-  this.service.updateInvoice(invoice._id, payload).subscribe({
-    next: () => {
-      invoice.isEditing = false;
-      this.loadInvoices();
-    },
-    error: (err) => {
-      console.error('[InvoiceList] Failed to save invoice:', err);
-      alert('Failed to save changes. Please try again.');
+    if (!invoice.name?.trim()) {
+      alert('Customer name is required!');
+      return;
     }
-  });
-}
+    if (!invoice.editDate) {
+      alert('Invoice date is required!');
+      return;
+    }
+    if (invoice.totalInvoiceValue === null || invoice.totalInvoiceValue === undefined || invoice.totalInvoiceValue < 0) {
+      alert('Total amount must be 0 or greater!');
+      return;
+    }
 
+    if (invoice.editDate) {
+      invoice.date = invoice.editDate;
+    }
+
+    const payload = this.stripUiFields(invoice);
+    delete payload._id;
+    delete payload._backup;
+
+    this.service.updateInvoice(invoice._id, payload).subscribe({
+      next: () => {
+        invoice.isEditing = false;
+        delete invoice._backup;
+        this.loadInvoices();
+      },
+      error: (err) => {
+        console.error('[InvoiceList] Failed to save invoice:', err);
+        alert('Failed to save changes. Please try again.');
+      }
+    });
+  }
+
+  /** Restores just this row from its pre-edit backup — does NOT touch any other editing rows. */
   cancelEdit(invoice: any) {
+    if (invoice._backup) {
+      Object.assign(invoice, invoice._backup);
+      delete invoice._backup;
+    }
     invoice.isEditing = false;
-    this.loadInvoices();
+    invoice.editDate = '';
   }
 
   changeDensity() {
@@ -389,7 +454,8 @@ export class InvoiceListComponent implements OnInit {
 
   editAll() {
     this.filteredInvoices.forEach(inv => {
-      inv.editDate = inv.date ? new Date(inv.date).toISOString().substring(0, 10) : '';
+      inv._backup = this.stripUiFields(inv);
+      inv.editDate = this.toDateInputValue(inv.parsedDate);
       inv.isEditing = true;
     });
     this.cdr.detectChanges();
@@ -405,19 +471,21 @@ export class InvoiceListComponent implements OnInit {
       return;
     }
 
-    const editPromises = this.invoices
+    const editRequests = this.invoices
       .filter(inv => inv.isEditing)
       .map(inv => {
         if (inv.editDate) {
           inv.date = inv.editDate;
         }
-        const { isEditing, showProducts, editDate, dateLabel, parsedDate, statusClass, ...payload } = inv;
+        const payload = this.stripUiFields(inv);
+        delete payload._id;
+        delete payload._backup;
         return this.service.updateInvoice(inv._id, payload);
       });
 
-    if (editPromises.length === 0) return;
+    if (editRequests.length === 0) return;
 
-    forkJoin(editPromises).subscribe({
+    forkJoin(editRequests).subscribe({
       next: () => {
         this.loadInvoices();
       },
@@ -429,8 +497,15 @@ export class InvoiceListComponent implements OnInit {
     });
   }
 
+  /** Restores every currently-editing row from its backup — no server round trip needed. */
   cancelAll() {
-    this.loadInvoices();
+    this.invoices.forEach(inv => {
+      if (inv.isEditing) {
+        this.cancelEdit(inv);
+      }
+    });
+    this.applyFilters();
+    this.cdr.detectChanges();
   }
 
   deleteInvoice(id: string) {
@@ -444,17 +519,24 @@ export class InvoiceListComponent implements OnInit {
   }
 
   printInvoice(invoice: any) {
-    this.http.post('http://localhost:5000/print', { invoice }, {
-      headers: {
-        'x-api-key': 'strong_secret',
-        'Content-Type': 'application/json'
-      }
-    }).subscribe(() => alert('Printed!'));
+    // NOTE: this previously hit a hardcoded http://localhost:5000/print
+    // with an API key embedded directly in frontend code (visible to
+    // anyone via devtools, and only ever reachable on a dev machine).
+    // Route it through the real API and let the backend attach any
+    // credentials server-side instead.
+    this.http.post(environment.apiUrl + '/print', { invoice: this.stripUiFields(invoice) })
+      .subscribe({
+        next: () => alert('Printed!'),
+        error: (err) => {
+          console.error('[InvoiceList] Print failed:', err);
+          alert('Failed to print. Please try again.');
+        }
+      });
   }
 
   printFormalInvoice(inv: any) {
     this.currentInvoice = inv;
-    this.invoiceDate = inv.date ? new Date(inv.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10);
+    this.invoiceDate = inv.parsedDate ? this.toDateInputValue(inv.parsedDate) : this.toDateInputValue(new Date());
     this.tempBilling = {
       name: inv.name || '',
       address: inv.address || '',
@@ -466,9 +548,11 @@ export class InvoiceListComponent implements OnInit {
 
   generateWithExisting() {
     if (!this.invoiceDate) {
-      this.invoiceDate = this.currentInvoice.date ? new Date(this.currentInvoice.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10);
+      this.invoiceDate = this.currentInvoice.parsedDate
+        ? this.toDateInputValue(this.currentInvoice.parsedDate)
+        : this.toDateInputValue(new Date());
     }
-    
+
     // Set default billing address from invoice name and address if not already set
     const billingName = this.tempBilling.name || this.currentInvoice.name || 'Customer';
     const billingAddress = this.tempBilling.address || this.currentInvoice.address || 'N/A';
@@ -506,15 +590,19 @@ export class InvoiceListComponent implements OnInit {
     this.showAddressForm = false;
   }
 
+  /** Converts an image URL to a base64 PNG data URI so jsPDF's addImage() can use it directly. */
   loadImage(url: string): Promise<string> {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'Anonymous';
       img.onload = () => {
         const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
         canvas.getContext('2d')?.drawImage(img, 0, 0);
         resolve(canvas.toDataURL('image/png'));
       };
+      img.onerror = (err) => reject(err);
       img.src = url;
     });
   }
@@ -537,25 +625,43 @@ export class InvoiceListComponent implements OnInit {
     return numToWords(num);
   }
 
-  generateInvoicePDF(inv: any) {
+  /** Registers the bundled Tamil font with jsPDF so Tamil names/addresses render correctly. */
+  private registerTamilFont(doc: jsPDF): boolean {
+    try {
+      doc.addFileToVFS('NotoSansTamil-Regular.ttf', NotoSansTamilBase64);
+      doc.addFont('NotoSansTamil-Regular.ttf', 'NotoSansTamil', 'normal');
+      return true;
+    } catch (e) {
+      console.warn('[InvoiceList] Failed to register Tamil font, falling back to default font:', e);
+      return false;
+    }
+  }
+
+  async generateInvoicePDF(inv: any) {
     this.http.post(
       environment.apiUrl + '/invoices/pdf/generate',
-      inv,
+      this.stripUiFields(inv),
       { responseType: "blob" }
-    ).subscribe((res: Blob) => {
-      const url = window.URL.createObjectURL(res);
-      const a = document.createElement("a");
+    ).subscribe({
+      next: (res: Blob) => {
+        const url = window.URL.createObjectURL(res);
+        const a = document.createElement("a");
 
-      a.href = url;
-      a.download = `Invoice_${inv.invoiceNo}.pdf`;
+        a.href = url;
+        a.download = `Invoice_${inv.invoiceNo}.pdf`;
 
-      a.click();
+        a.click();
 
-      window.URL.revokeObjectURL(url);
+        window.URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        console.error('[InvoiceList] Failed to generate invoice PDF:', err);
+        alert('Failed to generate invoice PDF. Please try again.');
+      }
     });
   }
 
- generateGSTReport() {
+  generateGSTReport() {
 
   const { start, end } = this.getDateRange();
 
@@ -639,6 +745,13 @@ export class InvoiceListComponent implements OnInit {
   this.generateGSTPDF(summary, start, end, firstInvoiceNo, lastInvoiceNo, missingInvoiceNos, cancelledInvoiceNos);
 }
 
+  /**
+   * Splits an invoice number like "INV-0042" or "WGT2026-0007" into a
+   * leading non-numeric prefix and a trailing numeric part, so invoice
+   * numbers can be sorted/compared numerically instead of lexically
+   * (lexical sort would put "10" before "2"). Returns null if the value
+   * doesn't end in digits at all.
+   */
   private extractInvoiceNoParts(invoiceNo: string | undefined | null): { prefix: string; num: number; digits: number } | null {
     if (!invoiceNo) return null;
     const match = String(invoiceNo).match(/^(.*?)(\d+)$/);
