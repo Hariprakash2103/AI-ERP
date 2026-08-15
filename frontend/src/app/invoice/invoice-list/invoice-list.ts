@@ -1,4 +1,13 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  ViewEncapsulation,
+  ChangeDetectorRef,
+  ElementRef,
+  Renderer2,
+  ViewChild
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -31,6 +40,14 @@ import { forkJoin, Subject, takeUntil } from 'rxjs';
 })
 export class InvoiceListComponent implements OnInit, OnDestroy {
   readonly icons = { Plus, Download, Search, FileText, ChevronUp, ChevronDown, Trash2, Phone, Edit2, Check, X };
+
+  // Direct handle on the #addressModal element in the template. Used to
+  // physically move the modal to a direct child of <body> while it's
+  // open, so its `fixed inset-0` positioning can't be broken by any
+  // ancestor with transform/filter/contain/animation CSS (e.g. a
+  // page-transition wrapper around <router-outlet>).
+  @ViewChild('addressModal')
+  addressModalRef?: ElementRef<HTMLElement>;
 
   private destroy$ = new Subject<void>();
 
@@ -97,7 +114,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     private service: InvoiceService,
     private router: Router,
     private http: HttpClient,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private renderer: Renderer2
   ) {}
 
   ngOnInit() {
@@ -105,6 +123,10 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    // Prevent an orphan modal node surviving on <body> if the user
+    // navigates away while the modal is open.
+    this.closeModalPortal();
+
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -203,8 +225,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   /** trackBy for the invoice *ngFor — keeps Angular's DOM diffing keyed on a stable id
-   *  instead of object identity, so re-filtering/sorting/paginating can't leave stale
-   *  bindings behind on reused row elements. */
+   * instead of object identity, so re-filtering/sorting/paginating can't leave stale
+   * bindings behind on reused row elements. */
   trackByInvoiceId(_index: number, inv: any): string {
     return inv._id ?? _index;
   }
@@ -544,6 +566,10 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       state: inv.billingAddress?.state || 'Tamil Nadu'
     };
     this.showAddressForm = true;
+
+    // Move the modal to <body> after Angular renders it, so it isn't
+    // affected by any ancestor's transform/filter/animation CSS.
+    this.openModalPortal();
   }
 
   generateWithExisting() {
@@ -568,6 +594,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     };
 
     this.showAddressForm = false;
+    this.closeModalPortal();
+
     this.generateInvoicePDF(this.currentInvoice);
   }
 
@@ -582,12 +610,49 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     this.currentInvoice.billingAddress = { ...this.tempBilling };
 
     this.showAddressForm = false;
+    this.closeModalPortal();
 
     this.generateInvoicePDF(this.currentInvoice);
   }
 
   cancelAddressForm() {
     this.showAddressForm = false;
+    this.closeModalPortal();
+  }
+
+  /**
+   * Moves the #addressModal element directly under <body>.
+   *
+   * This prevents any ancestor container with transform/filter/contain/
+   * animation CSS from breaking the modal's `fixed inset-0` positioning
+   * (the classic "fixed element gets trapped inside a transformed
+   * ancestor" issue).
+   *
+   * Wrapped in setTimeout so it runs after Angular has finished creating
+   * the DOM node for the *ngIf="showAddressForm" this change detection
+   * cycle — ViewChild refs to *ngIf'd elements aren't reliably available
+   * in the same synchronous tick the flag flips to true.
+   */
+  private openModalPortal(): void {
+    setTimeout(() => {
+      const el = this.addressModalRef?.nativeElement;
+
+      if (el && el.parentNode !== document.body) {
+        this.renderer.appendChild(document.body, el);
+      }
+    });
+  }
+
+  /**
+   * Removes the modal from <body> once it's closed, so it doesn't linger
+   * as an orphan node outside Angular's component tree.
+   */
+  private closeModalPortal(): void {
+    const el = this.addressModalRef?.nativeElement;
+
+    if (el && el.parentNode === document.body) {
+      this.renderer.removeChild(document.body, el);
+    }
   }
 
   /** Converts an image URL to a base64 PNG data URI so jsPDF's addImage() can use it directly. */
@@ -609,7 +674,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
   numberToWords(num: number): string {
     const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-               'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
     const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
     if (num === 0) return 'Zero';
@@ -663,87 +728,88 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
   generateGSTReport() {
 
-  const { start, end } = this.getDateRange();
+    const { start, end } = this.getDateRange();
 
-  if (!start || !end) {
-    alert('Please select valid date range');
-    return;
-  }
+    if (!start || !end) {
+      alert('Please select valid date range');
+      return;
+    }
 
-  const filtered = this.invoices.filter(inv => {
-    if (!inv.parsedDate) return false;
-    return inv.parsedDate >= start && inv.parsedDate <= end;
-  });
-
-  // Cancelled invoices still exist as records — they should count toward
-  // the invoice-number range and NOT be reported as "missing/deleted".
-  const isCancelled = (inv: any) => (inv.statusClass === 'cancelled' || inv.status?.toLowerCase() === 'cancelled');
-
-  const sortedByInvoiceNo = [...filtered].sort((a, b) => {
-    const pa = this.extractInvoiceNoParts(a.invoiceNo);
-    const pb = this.extractInvoiceNoParts(b.invoiceNo);
-    if (!pa || !pb) return 0;
-    if (pa.prefix !== pb.prefix) return pa.prefix.localeCompare(pb.prefix);
-    return pa.num - pb.num;
-  });
-
-  const firstInvoiceNo = sortedByInvoiceNo[0]?.invoiceNo || '-';
-  const lastInvoiceNo = sortedByInvoiceNo[sortedByInvoiceNo.length - 1]?.invoiceNo || '-';
-
-  // Numbers with no record at all in the range = deleted.
-  const missingInvoiceNos = this.getMissingInvoiceNos(sortedByInvoiceNo);
-
-  // Numbers with a record, but marked cancelled = cancelled (reported separately).
-  const cancelledInvoiceNos = sortedByInvoiceNo
-    .filter(isCancelled)
-    .map(inv => inv.invoiceNo);
-
-  // Cancelled invoices shouldn't contribute taxable value/GST to the summary.
-  const summary: any = {};
-
-  filtered.filter(inv => !isCancelled(inv)).forEach(inv => {
-
-    (inv.products || []).forEach((p: any) => {
-
-      const name = p.name || p.itemName || "Item";
-      const hsn = p.hsn || p.hsnCode || "-";
-      const gst = Number(p.gst ?? p.gstRate ?? 0);
-
-      const qty = Number(p.qty || 0);
-      const rate = Number(p.rate || 0);
-
-      const taxable = qty * rate;
-      const gstAmount = (taxable * gst) / 100;
-      const cgst = gstAmount / 2;
-      const sgst = gstAmount / 2;
-      const total = taxable + gstAmount;
-
-      const key = `${name}_${hsn}_${gst}`;
-
-      if (!summary[key]) {
-        summary[key] = {
-          name,
-          hsn,
-          gst,
-          qty: 0,
-          rate,
-          taxable: 0,
-          cgst: 0,
-          sgst: 0,
-          total: 0
-        };
-      }
-
-      summary[key].qty += qty;
-      summary[key].taxable += taxable;
-      summary[key].cgst += cgst;
-      summary[key].sgst += sgst;
-      summary[key].total += total;
+    const filtered = this.invoices.filter(inv => {
+      if (!inv.parsedDate) return false;
+      return inv.parsedDate >= start && inv.parsedDate <= end;
     });
-  });
 
-  this.generateGSTPDF(summary, start, end, firstInvoiceNo, lastInvoiceNo, missingInvoiceNos, cancelledInvoiceNos);
-}
+    // Cancelled invoices still exist as records — they should count toward
+    // the invoice-number range and NOT be reported as "missing/deleted".
+    const isCancelled = (inv: any) => (inv.statusClass === 'cancelled' || inv.status?.toLowerCase() === 'cancelled');
+
+    const sortedByInvoiceNo = [...filtered].sort((a, b) => {
+      const pa = this.extractInvoiceNoParts(a.invoiceNo);
+      const pb = this.extractInvoiceNoParts(b.invoiceNo);
+      if (!pa || !pb) return 0;
+      if (pa.prefix !== pb.prefix) return pa.prefix.localeCompare(pb.prefix);
+      return pa.num - pb.num;
+    });
+
+    const firstInvoiceNo = sortedByInvoiceNo[0]?.invoiceNo || '-';
+    const lastInvoiceNo = sortedByInvoiceNo[sortedByInvoiceNo.length - 1]?.invoiceNo || '-';
+
+    // Numbers with no record at all in the range = deleted.
+    const missingInvoiceNos = this.getMissingInvoiceNos(sortedByInvoiceNo);
+
+    // Numbers with a record, but marked cancelled = cancelled (reported separately).
+    const cancelledInvoiceNos = sortedByInvoiceNo
+      .filter(isCancelled)
+      .map(inv => inv.invoiceNo);
+
+    // Cancelled invoices shouldn't contribute taxable value/GST to the summary.
+    const summary: any = {};
+
+    filtered.filter(inv => !isCancelled(inv)).forEach(inv => {
+
+      (inv.products || []).forEach((p: any) => {
+
+        const name = p.name || p.itemName || "Item";
+        const hsn = p.hsn || p.hsnCode || "-";
+        const gst = Number(p.gst ?? p.gstRate ?? 0);
+
+        const qty = Number(p.qty || 0);
+        const rate = Number(p.rate || 0);
+
+        const taxable = qty * rate;
+        const gstAmount = (taxable * gst) / 100;
+        const cgst = gstAmount / 2;
+        const sgst = gstAmount / 2;
+        const total = taxable + gstAmount;
+
+        const key = `${name}_${hsn}_${gst}`;
+
+        if (!summary[key]) {
+          summary[key] = {
+            name,
+            hsn,
+            gst,
+            qty: 0,
+            rate,
+            taxable: 0,
+            cgst: 0,
+            sgst: 0,
+            total: 0
+          };
+        }
+
+        summary[key].qty += qty;
+        summary[key].taxable += taxable;
+        summary[key].cgst += cgst;
+        summary[key].sgst += sgst;
+        summary[key].total += total;
+      });
+
+    });
+
+    this.generateGSTPDF(summary, start, end, firstInvoiceNo, lastInvoiceNo, missingInvoiceNos, cancelledInvoiceNos);
+  }
 
   /**
    * Splits an invoice number like "INV-0042" or "WGT2026-0007" into a
