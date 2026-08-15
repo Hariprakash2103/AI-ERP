@@ -404,8 +404,22 @@
   </div>
 </div>
 
-<!-- Address Modal (Updated for Premium Style) -->
-<div *ngIf="showAddressForm" class="fixed inset-0 bg-black/60 backdrop-blur-md z-[100] flex items-center justify-center p-6">
+<!--
+  Address Modal (Updated for Premium Style)
+  ------------------------------------------------------------
+  #addressModal is a template reference variable that gives the
+  component a direct handle (via @ViewChild) on this element's
+  native DOM node. The component uses it to physically move this
+  node to a direct child of <body> while it's open (see
+  openModalPortal()/closeModalPortal() in invoice-list.ts) — that's
+  what keeps this `fixed inset-0` modal correctly centered over the
+  viewport regardless of any ancestor's transform/filter/contain
+  properties elsewhere in the app (e.g. a page-transition animation
+  on the layout shell wrapping <router-outlet>).
+
+  No other markup here changed — same classes, same bindings.
+-->
+<div *ngIf="showAddressForm" #addressModal class="fixed inset-0 bg-black/60 backdrop-blur-md z-[100] flex items-center justify-center p-6">
   <div class="bg-surface border border-border w-full max-w-xl rounded-[2.5rem] shadow-2xl p-10 animate-scale-in relative overflow-hidden">
     <div class="absolute -right-20 -top-20 w-64 h-64 bg-primary/10 rounded-full blur-3xl"></div>
     <div class="relative">
