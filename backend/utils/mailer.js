@@ -1,21 +1,35 @@
 const nodemailer = require('nodemailer');
 require('dotenv').config();
 
-// IMPORTANT: Your .env file must use EMAIL_USER / EMAIL_PASS (not USER/PASS).
-// "USER" is a reserved OS environment variable on Linux/Mac and will already
-// be set to your system username, so dotenv silently ignores USER=... in
-// your .env file, and Gmail auth fails with the wrong credentials.
+// IMPORTANT: Your .env file (and your Render dashboard env vars) must use
+// EMAIL_USER / EMAIL_PASS (not USER/PASS). "USER" is a reserved OS
+// environment variable on Linux/Mac and will already be set to your system
+// username, so dotenv silently ignores USER=... in your .env file.
 //
-// .env should contain:
+// Locally (.env):
 // EMAIL_USER=youraccount@gmail.com
-// EMAIL_PASS=your16charapppassword   <-- Gmail App Password, not your normal password
-
+// EMAIL_PASS=your16charapppassword   <-- Gmail App Password, no spaces
+//
+// On Render: Dashboard -> your service -> Environment -> add the same two
+// keys there. Render does NOT read your local .env file at all.
+//
+// We use explicit host/port/secure config (instead of `service: 'gmail'`)
+// because some hosts (Render included, especially free/starter tiers) block
+// or are slow to resolve Gmail's connection pooling that `service: 'gmail'`
+// relies on, causing "Connection timeout" even with correct credentials.
+// Port 465 + secure:true (implicit TLS) tends to get through more reliably
+// than port 587 (STARTTLS) on hosts that restrict outbound SMTP.
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  host: 'smtp.gmail.com',
+  port: 465,
+  secure: true, // true for port 465, false for port 587
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
+  connectionTimeout: 15000, // fail fast (15s) instead of hanging forever
+  greetingTimeout: 15000,
+  socketTimeout: 15000,
 });
 
 // Fail fast on startup if credentials are wrong, instead of failing silently
