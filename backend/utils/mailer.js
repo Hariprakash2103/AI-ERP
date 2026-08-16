@@ -27,7 +27,7 @@ const transporter = nodemailer.createTransport({
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
-  connectionTimeout: 30000, // fail fast (15s) instead of hanging forever
+  connectionTimeout: 15000, // fail fast (15s) instead of hanging forever
   greetingTimeout: 15000,
   socketTimeout: 15000,
 });
