@@ -1,16 +1,42 @@
 const nodemailer = require('nodemailer');
 require('dotenv').config();
 
+// IMPORTANT: Your .env file must use EMAIL_USER / EMAIL_PASS (not USER/PASS).
+// "USER" is a reserved OS environment variable on Linux/Mac and will already
+// be set to your system username, so dotenv silently ignores USER=... in
+// your .env file, and Gmail auth fails with the wrong credentials.
+//
+// .env should contain:
+// EMAIL_USER=youraccount@gmail.com
+// EMAIL_PASS=your16charapppassword   <-- Gmail App Password, not your normal password
+
 const transporter = nodemailer.createTransport({
-  service: 'gmail', // or another SMTP service
+  service: 'gmail',
   auth: {
-    user: process.env.USER,
-    pass: process.env.PASS, // Use App Password if 2FA is enabled
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
   },
 });
 
-function sendInvoiceEmail(to, invoice) {
-  const formatPrice = (num) => num.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+// Fail fast on startup if credentials are wrong, instead of failing silently
+// the first time someone tries to send an invoice.
+transporter.verify((err, success) => {
+  if (err) {
+    console.error('❌ Mail transporter verification failed:', err.message);
+  } else {
+    console.log('✅ Mail transporter is ready to send emails');
+  }
+});
+
+async function sendInvoiceEmail(to, invoice) {
+  if (!to) {
+    throw new Error('sendInvoiceEmail: "to" address is required');
+  }
+  if (!invoice) {
+    throw new Error('sendInvoiceEmail: "invoice" object is required');
+  }
+
+  const formatPrice = (num) => Number(num || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
   const formatDate = (date) => new Date(date).toLocaleDateString('en-IN');
 
   // Generate product rows
@@ -28,7 +54,7 @@ function sendInvoiceEmail(to, invoice) {
   `).join('');
 
   const mailOptions = {
-    from: process.env.USER,
+    from: `"Wigro Green Tech" <${process.env.EMAIL_USER}>`,
     to,
     subject: `Invoice #${invoice.invoiceNo} - Wigro Green Tech`,
     html: `
@@ -97,7 +123,7 @@ function sendInvoiceEmail(to, invoice) {
           <tr>
             <td style="padding:20px; font-size:14px; color:#555;">
               Thank you for your business! 🎉<br>
-              For any queries, contact 
+              For any queries, contact
               <a href="mailto:wigrogreentechinvoice@gmail.com" style="color:#0d6efd; text-decoration:none;">wigrogreentechinvoice@gmail.com</a>.
             </td>
           </tr>
@@ -114,10 +140,14 @@ function sendInvoiceEmail(to, invoice) {
     `
   };
 
-  return transporter.sendMail(mailOptions);
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`✅ Invoice email sent to ${to} (messageId: ${info.messageId})`);
+    return info;
+  } catch (err) {
+    console.error(`❌ Failed to send invoice email to ${to}:`, err.message);
+    throw err;
+  }
 }
-
-module.exports = { sendInvoiceEmail };
-
 
 module.exports = { sendInvoiceEmail };
