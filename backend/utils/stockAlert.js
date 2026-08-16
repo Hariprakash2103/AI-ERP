@@ -4,14 +4,24 @@ const Purchase = require('../models/purchase.model'); // adjust path if needed f
 require('dotenv').config();
 
 // Reuse a single transporter instead of creating a new one on every call.
-// Same fix as the invoice mailer: use EMAIL_USER / EMAIL_PASS, not USER/PASS,
-// since USER is a reserved OS env var that dotenv won't override.
+// Same fix as the invoice mailer: use EMAIL_USER / EMAIL_PASS (set both
+// locally in .env AND in Render's dashboard -> Environment -- Render never
+// reads your local .env file).
+//
+// Explicit host/port/secure (instead of `service: 'gmail'`) + short timeouts
+// avoid the "Connection timeout" hangs some hosts (Render included) cause
+// when blocking/throttling Gmail's default SMTP connection handling.
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  host: 'smtp.gmail.com',
+  port: 465,
+  secure: true,
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
+  connectionTimeout: 15000,
+  greetingTimeout: 15000,
+  socketTimeout: 15000,
 });
 
 transporter.verify((err) => {
