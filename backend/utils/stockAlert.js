@@ -1,10 +1,33 @@
 const nodemailer = require('nodemailer');
-const Supplier = require('../models/supplier.model');
-const Purchase = require('../models/purchase.model');
+const Supplier = require('../models/supplier.model'); // adjust path if needed for your project structure
+const Purchase = require('../models/purchase.model'); // adjust path if needed for your project structure
 require('dotenv').config();
 
+// Reuse a single transporter instead of creating a new one on every call.
+// Same fix as the invoice mailer: use EMAIL_USER / EMAIL_PASS, not USER/PASS,
+// since USER is a reserved OS env var that dotenv won't override.
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+transporter.verify((err) => {
+  if (err) {
+    console.error('❌ Mail transporter verification failed:', err.message);
+  } else {
+    console.log('✅ Mail transporter is ready to send emails');
+  }
+});
+
 async function checkLowStock(product) {
-  if (product.qty <= product.minQty) {
+  if (product.qty > product.minQty) {
+    return; // stock is fine, nothing to do
+  }
+
+  try {
     // 1️⃣ Find purchases for this product
     const purchases = await Purchase.find({ 'products.productId': product._id })
       .sort({ 'products.purchasePrice': 1 }) // sort by purchase price ascending
@@ -13,7 +36,7 @@ async function checkLowStock(product) {
 
     // 2️⃣ Extract supplier IDs and price
     const supplierData = [];
-    for (let p of purchases) {
+    for (const p of purchases) {
       const prodItem = p.products.find(pr => pr.productId.toString() === product._id.toString());
       if (prodItem) {
         supplierData.push({ supplierId: p.supplierId, price: prodItem.purchasePrice });
@@ -26,10 +49,16 @@ async function checkLowStock(product) {
       .lean();
 
     // 4️⃣ Combine supplier info with price
-    const topSuppliers = supplierData.map(s => {
-      const supplier = supplierList.find(sup => sup._id.toString() === s.supplierId.toString());
-      return supplier ? `${supplier.name} - ₹${s.price} - ${supplier.contact}` : null;
-    }).filter(Boolean);
+    const topSuppliers = supplierData
+      .map(s => {
+        const supplier = supplierList.find(sup => sup._id.toString() === s.supplierId.toString());
+        return supplier ? `${supplier.name} - ₹${s.price} - ${supplier.contact}` : null;
+      })
+      .filter(Boolean);
+
+    const supplierListHtml = topSuppliers.length
+      ? topSuppliers.map(s => `<li>${s}</li>`).join('')
+      : '<li>No purchase history found for this product yet.</li>';
 
     // 5️⃣ Build professional HTML email
     const htmlMessage = `
@@ -64,7 +93,7 @@ async function checkLowStock(product) {
 
     <h3 style="margin-top: 25px; font-size: 18px; color: #1976D2;">Top Supplier Recommendations:</h3>
     <ul style="padding-left: 20px; font-size: 14px; line-height: 1.6;">
-      ${topSuppliers.map(s => `<li>${s}</li>`).join('')}
+      ${supplierListHtml}
     </ul>
 
     <p style="margin-top: 20px;">Please take immediate action to replenish the stock.</p>
@@ -79,22 +108,18 @@ async function checkLowStock(product) {
 `;
 
     // 6️⃣ Send email
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.USER,
-        pass: process.env.PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      from: process.env.USER,
+    const info = await transporter.sendMail({
+      from: `"Inventory Alerts" <${process.env.EMAIL_USER}>`,
       to: 'wigrogreentechinvoice@gmail.com',
       subject: `Low Stock Alert: ${product.itemName}`,
       html: htmlMessage,
     });
 
-    console.log(`Low stock alert sent for ${product.itemName}`);
+    console.log(`✅ Low stock alert sent for ${product.itemName} (messageId: ${info.messageId})`);
+  } catch (err) {
+    console.error(`❌ Failed to send low stock alert for ${product.itemName}:`, err.message);
+    // Don't rethrow — a failed alert email shouldn't crash whatever
+    // inventory-update flow triggered this check.
   }
 }
 
