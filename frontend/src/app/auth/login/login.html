@@ -1,14 +1,11 @@
-<!-- login.component.html -->
 <div class="login-wrapper">
   <div class="login-left">
     <div class="brand">
       <h1>WIGRO ERP</h1>
       <p>Smart ERP for Agriculture Business.</p>
     </div>
-   <!-- //Manage your system efficiently and securely-->
     <img src="assets/logo.png" alt="Tech Image" class="side-img">
   </div>
-
   <div class="login-right">
     <div class="mobile-logo">
       <img src="assets/logo.png" alt="Wigro Green Tech">
@@ -18,27 +15,18 @@
       <h2>Welcome Back</h2>
       <p>Enter your credentials to login</p>
       <p *ngIf="error" class="error">{{ error }}</p>
-
       <div class="input-group">
         <input type="text" placeholder="Username" [(ngModel)]="username" name="username" required>
       </div>
-
       <div class="input-group">
         <input type="password" placeholder="Password" [(ngModel)]="password" name="password" required>
       </div>
-
       <button type="submit" class="btn">Login</button>
-
-
-      <div class="extra-links">
-      <!--   <a href="#">Forgot Password?</a> -->
-      </div>
+      <div class="extra-links"></div>
     </form>
   </div>
-  
-</div>
-  <!-- FOOTER -->
+
   <footer class="login-footer">
-    <p>&copy; {{ currentYear }} Wigro Green Tech | Sri Hari Fertilizers. All rights reserved.</p>
+    <p>&copy; {{ currentYear }} Wigro Green Tech &nbsp;|&nbsp; Sri Hari Fertilizers. All rights reserved.</p>
   </footer>
 </div>
