@@ -42,5 +42,5 @@ ngOnDestroy(): void {
     }
   });
 }
-
+currentYear: number = new Date().getFullYear();
 }
