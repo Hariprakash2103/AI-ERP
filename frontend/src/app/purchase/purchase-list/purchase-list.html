@@ -152,9 +152,9 @@
           <td>
             <button (click)="startEdit(p._id)" class="btn secondary">Edit</button>
             <button (click)="deletePurchase(p._id)" class="btn danger">Delete</button>
-            <a [routerLink]="['/supplier-statements', p.supplierId?._id]" class="btn secondary" *ngIf="p.supplierId?._id">
-              <span class="material-icons" style="font-size:16px"></span> Statement
-            </a>
+            <button (click)="downloadSupplierStatement(p)" class="btn secondary" *ngIf="p.supplierId?._id">
+  <span class="material-icons" style="font-size:16px"></span> Statement
+</button>
           </td>
 
         </ng-template>
