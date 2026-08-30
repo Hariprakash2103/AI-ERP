@@ -6,46 +6,59 @@ const Supplier = require('../models/supplier.model');
 const auth = require('../middleware/auth.middleware');
 const checkLowStock = require('../utils/stockAlert');
 
+/* ===================================================
+   Helper: figure out the "new rate" for a product line,
+   same precedence used previously (sellPrice > rate > sellingPrice)
+=================================================== */
+function resolveRate(line, oldRate) {
+  const rawPrice = line.sellPrice !== undefined ? line.sellPrice
+    : (line.rate !== undefined ? line.rate : line.sellingPrice);
+  const parsedPrice = Number(rawPrice);
+  const hasValidPrice = rawPrice !== undefined && rawPrice !== null && rawPrice !== ''
+    && !isNaN(parsedPrice) && parsedPrice >= 0;
+  return hasValidPrice ? parsedPrice : oldRate;
+}
 
 /* ===================================================
    POST: CREATE PURCHASE
 =================================================== */
 router.post('/', auth, async (req, res) => {
   try {
-    const { supplierId, invoiceDate, products, paymentStatus } = req.body;
+    const { supplierId, invoiceDate, products = [], paymentStatus } = req.body;
 
     let totalValue = 0;
 
-    for (let p of products) {
+    for (const p of products) {
       const targetId = p.productId?._id || p.productId;
       if (!targetId) continue;
 
-      const prod = await Product.findById(targetId);
+      const qty = Number(p.qty || 0);
 
-      if (prod) {
-        const oldRate = prod.rate || 0;
-        const rawPrice = p.sellPrice !== undefined ? p.sellPrice : (p.rate !== undefined ? p.rate : p.sellingPrice);
-        const parsedPrice = Number(rawPrice);
-        const hasValidPrice = rawPrice !== undefined && rawPrice !== null && rawPrice !== '' && !isNaN(parsedPrice) && parsedPrice >= 0;
-        const updatedRate = hasValidPrice ? parsedPrice : oldRate;
+      // Read current rate once just to compute history/oldRate & the resolved new rate.
+      const current = await Product.findById(targetId);
+      if (current) {
+        const oldRate = current.rate || 0;
+        const newRate = resolveRate(p, oldRate);
 
-        prod.rate = updatedRate;
-        prod.qty = (prod.qty || 0) + Number(p.qty || 0);
-
-        prod.history.push({
-          date: new Date(),
-          oldRate: oldRate,
-          newRate: updatedRate,
-          changeReason: 'Purchase'
+        // Atomic increment — safe even if two purchases save concurrently.
+        await Product.findByIdAndUpdate(targetId, {
+          $inc: { qty },
+          $set: { rate: newRate },
+          $push: {
+            history: {
+              date: new Date(),
+              oldRate,
+              newRate,
+              changeReason: 'Purchase'
+            }
+          }
         });
 
-        await prod.save();
-
-        checkLowStock(prod)
-          .catch(err => console.error('Stock alert failed:', err));
+        const refreshed = await Product.findById(targetId);
+        checkLowStock(refreshed).catch(err => console.error('Stock alert failed:', err));
       }
 
-      totalValue += Number(p.purchasePrice || 0) * Number(p.qty || 0);
+      totalValue += Number(p.purchasePrice || 0) * qty;
     }
 
     const purchase = new Purchase({
@@ -66,7 +79,6 @@ router.post('/', auth, async (req, res) => {
   }
 });
 
-
 /* ===================================================
    GET ALL PURCHASES
 =================================================== */
@@ -84,64 +96,80 @@ router.get('/', auth, async (req, res) => {
   }
 });
 
-
 /* ===================================================
    UPDATE PURCHASE
+   Only touches Product stock/rate for lines whose qty or
+   price actually changed. A pure status edit (e.g. Pending
+   -> Paid with the same products/qty) makes zero Product
+   writes.
 =================================================== */
 router.put('/:id', auth, async (req, res) => {
   try {
-    const { supplierId, invoiceDate, products, paymentStatus } = req.body;
+    const { supplierId, invoiceDate, products = [], paymentStatus } = req.body;
 
     const oldPurchase = await Purchase.findById(req.params.id);
+    if (!oldPurchase) return res.status(404).json({ error: 'Purchase not found' });
 
-    if (!oldPurchase)
-      return res.status(404).json({ error: 'Purchase not found' });
-
-    // 1. Rollback old qty
-    for (let old of oldPurchase.products) {
-      const oldId = old.productId?._id || old.productId;
-      if (oldId) {
-        const prod = await Product.findById(oldId);
-        if (prod) {
-          prod.qty -= Number(old.qty || 0);
-          await prod.save();
-        }
-      }
+    // Map old + new product lines by productId so we can diff them.
+    const oldMap = new Map();
+    for (const old of oldPurchase.products) {
+      const id = String(old.productId?._id || old.productId);
+      if (id) oldMap.set(id, old);
     }
+
+    const newMap = new Map();
+    for (const p of products) {
+      const id = String(p.productId?._id || p.productId);
+      if (id) newMap.set(id, p);
+    }
+
+    // Every product touched by either the old or the new version of this purchase.
+    const allIds = new Set([...oldMap.keys(), ...newMap.keys()]);
 
     let totalValue = 0;
 
-    // 2. Apply new qty & updated sell price
-    for (let p of products) {
-      const targetId = p.productId?._id || p.productId;
-      if (!targetId) continue;
+    for (const id of allIds) {
+      const oldLine = oldMap.get(id);
+      const newLine = newMap.get(id);
 
-      const prod = await Product.findById(targetId);
+      const oldQty = Number(oldLine?.qty || 0);
+      const newQty = Number(newLine?.qty || 0);
+      const qtyDelta = newQty - oldQty; // 0 when unchanged (e.g. status-only edit)
 
-      if (prod) {
-        const oldRate = prod.rate || 0;
-        const rawPrice = p.sellPrice !== undefined ? p.sellPrice : (p.rate !== undefined ? p.rate : p.sellingPrice);
-        const parsedPrice = Number(rawPrice);
-        const hasValidPrice = rawPrice !== undefined && rawPrice !== null && rawPrice !== '' && !isNaN(parsedPrice) && parsedPrice >= 0;
-        const updatedRate = hasValidPrice ? parsedPrice : oldRate;
+      const current = await Product.findById(id);
+      if (!current) continue;
 
-        prod.rate = updatedRate;
-        prod.qty = (prod.qty || 0) + Number(p.qty || 0);
+      const oldRate = current.rate || 0;
+      const newRate = newLine ? resolveRate(newLine, oldRate) : oldRate;
+      const rateChanged = newLine && newRate !== oldRate;
 
-        prod.history.push({
-          date: new Date(),
-          oldRate: oldRate,
-          newRate: updatedRate,
-          changeReason: 'Purchase Update'
-        });
-
-        await prod.save();
-
-        checkLowStock(prod)
-          .catch(err => console.error('Stock alert failed:', err));
+      // Skip entirely if nothing about this line actually changed.
+      if (qtyDelta === 0 && !rateChanged) {
+        if (newLine) totalValue += Number(newLine.purchasePrice || 0) * newQty;
+        continue;
       }
 
-      totalValue += Number(p.purchasePrice || 0) * Number(p.qty || 0);
+      const update = {};
+      if (qtyDelta !== 0) update.$inc = { qty: qtyDelta };
+      if (rateChanged) {
+        update.$set = { rate: newRate };
+        update.$push = {
+          history: {
+            date: new Date(),
+            oldRate,
+            newRate,
+            changeReason: 'Purchase Update'
+          }
+        };
+      }
+
+      // Atomic — safe under concurrent edits/double-submits.
+      await Product.findByIdAndUpdate(id, update);
+
+      const refreshed = await Product.findById(id);
+      checkLowStock(refreshed).catch(err => console.error('Stock alert failed:', err));
+
+      if (newLine) totalValue += Number(newLine.purchasePrice || 0) * newQty;
     }
 
     const updated = await Purchase.findByIdAndUpdate(
@@ -166,25 +194,19 @@ router.put('/:id', auth, async (req, res) => {
   }
 });
 
-
 /* ===================================================
    DELETE PURCHASE
 =================================================== */
 router.delete('/:id', auth, async (req, res) => {
   try {
     const purchase = await Purchase.findById(req.params.id);
+    if (!purchase) return res.status(404).json({ error: 'Purchase not found' });
 
-    if (!purchase)
-      return res.status(404).json({ error: 'Purchase not found' });
-
-    for (let p of purchase.products) {
+    for (const p of purchase.products) {
       const targetId = p.productId?._id || p.productId;
       if (targetId) {
-        const prod = await Product.findById(targetId);
-        if (prod) {
-          prod.qty -= Number(p.qty || 0);
-          await prod.save();
-        }
+        // Atomic decrement — safe under concurrent requests.
+        await Product.findByIdAndUpdate(targetId, { $inc: { qty: -Number(p.qty || 0) } });
       }
     }
 
@@ -196,7 +218,6 @@ router.delete('/:id', auth, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
 
 /* ===================================================
    GET SUPPLIERS
@@ -210,7 +231,6 @@ router.get('/supplier', auth, async (req, res) => {
   }
 });
 
-
 /* ===================================================
    CREATE SUPPLIER
 =================================================== */
@@ -218,13 +238,7 @@ router.post('/supplier', auth, async (req, res) => {
   try {
     const { name, contact, address, gstNo } = req.body;
 
-    const supplier = new Supplier({
-      name,
-      contact,
-      address,
-      gstNo
-    });
-
+    const supplier = new Supplier({ name, contact, address, gstNo });
     await supplier.save();
 
     res.json(supplier);
