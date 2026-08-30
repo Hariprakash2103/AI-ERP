@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { PurchaseService } from '../purchase';
-import { StatementService } from '../statement.service';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -70,7 +69,6 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
 
   constructor(
     private service: PurchaseService,
-    private statementService: StatementService,
     private router: Router
   ) {}
 
@@ -80,20 +78,9 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       this.applyFilters();
     });
   }
-  ngOnDestroy() {
-  this.routerSub?.unsubscribe();
-}
 
-  loadSuppliers() {
-    this.statementService.getSuppliers({ limit: 1000 }).subscribe({
-      next: (res: any) => {
-        this.suppliers = res.suppliers || [];
-        if (this.suppliers.length && !this.selectedSupplierId) {
-          this.selectedSupplierId = this.suppliers[0]._id;
-        }
-      },
-     error: (err: any) => console.error('Failed to load suppliers:', err)
-    });
+  ngOnDestroy() {
+    this.routerSub?.unsubscribe();
   }
 
   addPurchase() {
@@ -142,7 +129,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
         this.backupPurchase = null;
         this.applyFilters();
       },
-      error: (err) => { this.savingId = null; console.error('Update failed:', err); }
+      error: (err: any) => { this.savingId = null; console.error('Update failed:', err); }
     });
   }
 
@@ -153,7 +140,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
           this.purchases = this.purchases.filter(p => p._id !== id);
           this.applyFilters();
         },
-        error: (err) => console.error('Delete failed:', err)
+        error: (err: any) => console.error('Delete failed:', err)
       });
     }
   }
