@@ -33,6 +33,10 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
   backupPurchase: any = null;
   expandedId: string | null = null;
 
+  // Added to support downloadSupplierStatement()
+  selectedSupplierId: string = '';
+  businessName: string = 'Your Company Name';
+
   // Pagination
   page: number = 1;
   itemsPerPage: number = 5;
@@ -76,6 +80,9 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       this.applyFilters();
     });
   }
+  ngOnDestroy() {
+  this.routerSub?.unsubscribe();
+}
 
   loadSuppliers() {
     this.statementService.getSuppliers({ limit: 1000 }).subscribe({
@@ -117,26 +124,28 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
     this.editingId = null;
     this.backupPurchase = null;
   }
-savingId: string | null = null;
 
-saveEdit(purchase: any) {
-  if (this.savingId === purchase._id) return;
-  this.savingId = purchase._id;
+  savingId: string | null = null;
 
-  purchase.totalValue = purchase.products.reduce(
-    (sum: number, prod: any) => sum + (prod.qty * prod.purchasePrice), 0
-  );
+  saveEdit(purchase: any) {
+    if (this.savingId === purchase._id) return;
+    this.savingId = purchase._id;
 
-  this.service.updatePurchase(purchase._id, purchase).subscribe({
-    next: () => {
-      this.savingId = null;
-      this.editingId = null;
-      this.backupPurchase = null;
-      this.applyFilters();
-    },
-    error: (err) => { this.savingId = null; console.error('Update failed:', err); }
-  });
-}
+    purchase.totalValue = purchase.products.reduce(
+      (sum: number, prod: any) => sum + (prod.qty * prod.purchasePrice), 0
+    );
+
+    this.service.updatePurchase(purchase._id, purchase).subscribe({
+      next: () => {
+        this.savingId = null;
+        this.editingId = null;
+        this.backupPurchase = null;
+        this.applyFilters();
+      },
+      error: (err) => { this.savingId = null; console.error('Update failed:', err); }
+    });
+  }
+
   deletePurchase(id: string) {
     if (confirm('Are you sure you want to delete this purchase?')) {
       this.service.deletePurchase(id).subscribe({
@@ -188,7 +197,7 @@ saveEdit(purchase: any) {
     let start: Date | null = null;
     let end: Date | null = null;
     const now = new Date();
-    
+
 
     switch (this.selectedRange) {
       case 'thisMonth':
@@ -213,5 +222,75 @@ saveEdit(purchase: any) {
     }
 
     return { start, end };
+  }
+
+  // =====================================================
+  // STATEMENT DROPDOWN & MULTI-FORMAT EXPORT
+  // =====================================================
+  downloadSupplierStatement(purchase: any) {
+    const supplier = purchase.supplierId;
+    if (!supplier?._id) {
+      alert('This purchase has no supplier linked.');
+      return;
+    }
+
+    const supplierPurchases = this.purchases.filter(p => p.supplierId?._id === supplier._id);
+
+    if (!supplierPurchases.length) {
+      alert('No purchase records found for this supplier.');
+      return;
+    }
+
+    const doc = new jsPDF();
+
+    doc.setFontSize(16);
+    doc.setTextColor(30);
+    doc.text(this.businessName, 14, 16);
+
+    doc.setFontSize(12);
+    doc.setTextColor(60);
+    doc.text('Supplier Account Statement', 14, 24);
+
+    doc.setFontSize(10);
+    doc.setTextColor(80);
+    doc.text(`Supplier: ${supplier.name || '-'}`, 14, 32);
+    if (supplier.contact) doc.text(`Contact: ${supplier.contact}`, 14, 38);
+
+    doc.setFontSize(9);
+    doc.setTextColor(110);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, supplier.contact ? 44 : 38);
+
+    const tableData = supplierPurchases.map(p => [
+      p.invoiceDate ? new Date(p.invoiceDate).toLocaleDateString() : '-',
+      p.paymentStatus || 'Pending',
+      (p.products || []).map((prod: any) =>
+        `${prod.productId?.itemName || prod.itemName || 'Item'} x${prod.qty}`
+      ).join(', '),
+      (p.totalValue || 0).toFixed(2)
+    ]);
+
+    const totalAmount = supplierPurchases.reduce((sum, p) => sum + (p.totalValue || 0), 0);
+
+    autoTable(doc, {
+      startY: supplier.contact ? 50 : 44,
+      head: [['Date', 'Status', 'Products', 'Total (INR)']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: { fillColor: [99, 102, 241], textColor: 255, fontStyle: 'bold' },
+      styles: { fontSize: 9, cellPadding: 4 },
+      columnStyles: { 3: { halign: 'right' } }
+    });
+
+    const finalY = (doc as any).lastAutoTable?.finalY || 50;
+    doc.setFontSize(10);
+    doc.setTextColor(30);
+    doc.text(`Total Purchases: ${supplierPurchases.length}`, 14, finalY + 10);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Total Amount: INR ${totalAmount.toFixed(2)}`, 14, finalY + 18);
+    doc.setFont('helvetica', 'normal');
+
+    const safeSupplierName = (supplier.name || 'supplier').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    doc.save(`statement-${safeSupplierName}-${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 }
