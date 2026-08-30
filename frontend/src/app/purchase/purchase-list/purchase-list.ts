@@ -92,7 +92,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
           this.selectedSupplierId = this.suppliers[0]._id;
         }
       },
-      error: (err) => console.error('Failed to load suppliers:', err)
+     error: (err: any) => console.error('Failed to load suppliers:', err)
     });
   }
 
