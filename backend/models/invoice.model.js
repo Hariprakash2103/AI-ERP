@@ -31,4 +31,9 @@ const invoiceSchema = new Schema({
 
   totalInvoiceValue: Number
 }, { timestamps: true });
+
+invoiceSchema.index({ date: -1 });
+invoiceSchema.index({ status: 1 });
+invoiceSchema.index({ 'products.productId': 1 });
+
 module.exports = mongoose.model('Invoice', invoiceSchema);

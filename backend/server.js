@@ -5,8 +5,19 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 const path = require('path');
 const app = express();
+const allowedOrigins = [
+  process.env.ORIGIN_URI,
+  'http://localhost:4200',
+  'http://127.0.0.1:4200'
+].filter(Boolean);
+
 app.use(cors({
-  origin: process.env.ORIGIN_URI,
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, true);
+  },
   credentials: true
 }));
 
@@ -23,9 +34,14 @@ app.use((req, res, next) => {
   next();
 });
 
+const { syncAiRbacPermissions } = require('./utils/aiRbacSync');
+
 // MongoDB connection
 mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('MongoDB connected'))
+  .then(async () => {
+    console.log('MongoDB connected');
+    await syncAiRbacPermissions();
+  })
   .catch(err => console.error('MongoDB connection error:', err));
 
 app.use('/api/auth', require('./routes/auth.routes'));
@@ -36,9 +52,20 @@ app.use('/api/useditems', require('./routes/useditems.routes'));
 app.use('/api/wasteditems', require('./routes/wasteditems.routes'));
 app.use('/api/suppliers', require('./routes/supplier.routes'));
 app.use('/api/quotations', require('./routes/quotation.routes'));
-app.use("/api/challans", require('./routes/deliveryChallan.routes'));
-app.use("/api/invoices/pdf", require("./routes/invoicePdf.routes"));
-app.use("/api/reports", require("./routes/report.routes"));
+app.use('/api/challans', require('./routes/deliveryChallan.routes'));
+app.use('/api/invoices/pdf', require('./routes/invoicePdf.routes'));
+app.use('/api/reports', require('./routes/report.routes'));
+app.use('/api/users', require('./routes/user.routes'));
+app.use('/api/roles', require('./routes/role.routes'));
+app.use('/api/permissions', require('./routes/permission.routes'));
+app.use('/api/audits', require('./routes/audit.routes'));
+app.use('/api/security', require('./routes/security.routes'));
+app.use('/api/workflows', require('./routes/workflow.routes'));
+app.use('/api/statements', require('./routes/statement.routes'));
+app.use('/api/forecast', require('./routes/forecast.routes'));
+app.use('/api/mrp', require('./routes/mrp.routes'));
+app.use('/api/purchase-recommendations', require('./routes/purchaseRecommendation.routes'));
+app.use('/api/inventory', require('./routes/inventoryIntelligence.routes'));
 
 // ✅ Serve Angular frontend (dist folder)
 app.use(express.static(path.join(__dirname, '../frontend/dist/frontend/browser')));
@@ -50,7 +77,3 @@ app.get(/(.*)/, (req, res) => {
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-
-
-
-

@@ -2,9 +2,11 @@ const express = require('express');
 const router = express.Router();
 const WastedItem = require('../models/wasteditem.model');
 const Product = require('../models/product.model');
+const auth = require('../middleware/auth.middleware');
+const authorizePermission = require('../middleware/rbac.middleware');
 
 // ➡️ Get all wasted items
-router.get('/', async (req, res) => {
+router.get('/', auth, authorizePermission('wasteditems.view'), async (req, res) => {
   try {
     const wastedItems = await WastedItem.find().populate('product');
     res.json(wastedItems);
@@ -14,14 +16,13 @@ router.get('/', async (req, res) => {
 });
 
 // ➡️ Add wasted item
-router.post('/', async (req, res) => {
+router.post('/', auth, authorizePermission('wasteditems.create'), async (req, res) => {
   try {
     const { productId, wastedQty } = req.body;
 
     const product = await Product.findById(productId);
     if (!product) return res.status(404).json({ error: 'Product not found' });
 
-    // create wasted entry
     const wastedItem = new WastedItem({
       product: product._id,
       category: product.category,
@@ -36,7 +37,7 @@ router.post('/', async (req, res) => {
 });
 
 // ➡️ Delete wasted item
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', auth, authorizePermission('wasteditems.delete'), async (req, res) => {
   try {
     await WastedItem.findByIdAndDelete(req.params.id);
     res.json({ message: 'Wasted item deleted' });
@@ -46,7 +47,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 // ➡️ Update wasted item
-router.put('/:id', async (req, res) => {
+router.put('/:id', auth, authorizePermission('wasteditems.update'), async (req, res) => {
   try {
     const { productId, wastedQty } = req.body;
 
@@ -70,9 +71,8 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-
 // ➡️ Get all products for dropdown
-router.get('/products/list', async (req, res) => {
+router.get('/products/list', auth, authorizePermission('product.view'), async (req, res) => {
   try {
     const products = await Product.find({}, 'itemName category qty');
     res.json(products);

@@ -8,14 +8,28 @@ const productSchema = new Schema({
   hsn:{type: Number,required: true},
   gst: { type: Number, enum: [0, 5, 18], default: 0 },
   qty: { type: Number, default: 0 },
+  reservedQty: { type: Number, default: 0, min: 0 },
   rate: { type: Number, required: true },
+  purchasePrice: { type: Number, default: null, min: 0 },
   minQty: { type: Number, required: true },
+  maxQty: { type: Number, default: null, min: 0 },
+  reorderLevel: { type: Number, default: null, min: 0 },
+  unit: { type: String, default: 'units' },
+  safetyStockPolicy: {
+    type: String,
+    enum: ['AUTO_STATISTICAL', 'MANUAL', 'MIN_QTY_BUFFER'],
+    default: 'AUTO_STATISTICAL'
+  },
+  manualSafetyStock: { type: Number, default: null, min: 0 },
+  preferredSupplierId: { type: Schema.Types.ObjectId, ref: 'Supplier', default: null },
+  leadTimeDays: { type: Number, default: null, min: 0 },
+  status: { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' },
   batch: { type: String },
    place: { type: String },
   history: [
     { date: Date, oldRate: Number, newRate: Number, changeReason: String }
   ]
-});
+}, { timestamps: true });
 function computeEAN13Checksum(code12) {
   const digits = code12.split('').map(Number);
   let sum = 0;

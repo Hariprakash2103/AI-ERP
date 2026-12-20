@@ -2,9 +2,11 @@ const express = require('express');
 const router = express.Router();
 const UsedItem = require('../models/useditem.model');
 const Product = require('../models/product.model');
+const auth = require('../middleware/auth.middleware');
+const authorizePermission = require('../middleware/rbac.middleware');
 
 // Add Used Item
-router.post('/', async (req, res) => {
+router.post('/', auth, authorizePermission('useditems.create'), async (req, res) => {
   try {
     const { productId, qty } = req.body;
     const product = await Product.findById(productId);
@@ -23,7 +25,7 @@ router.post('/', async (req, res) => {
 });
 
 // Get All Used Items
-router.get('/', async (req, res) => {
+router.get('/', auth, authorizePermission('useditems.view'), async (req, res) => {
   try {
     const items = await UsedItem.find().populate('product', 'itemName');
     res.json(items);
@@ -33,7 +35,7 @@ router.get('/', async (req, res) => {
 });
 
 // ➡️ Update used item
-router.put('/:id', async (req, res) => {
+router.put('/:id', auth, authorizePermission('useditems.update'), async (req, res) => {
   try {
     const { productId, qty } = req.body;
     const product = await Product.findById(productId);
@@ -56,7 +58,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // ➡️ Delete used item
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', auth, authorizePermission('useditems.delete'), async (req, res) => {
   try {
     const deleted = await UsedItem.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ error: 'Item not found' });

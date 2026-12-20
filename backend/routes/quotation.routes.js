@@ -3,6 +3,7 @@ const router = express.Router();
 const Quotation = require("../models/quotation.model");
 const Product = require("../models/product.model");
 const auth = require("../middleware/auth.middleware");
+const authorizePermission = require("../middleware/rbac.middleware");
 
 // Compute totals
 function computeTotals(items, discountPercent = 0) {
@@ -26,11 +27,10 @@ function genQuotationNo() {
 }
 
 // CREATE
-router.post("/", auth, async (req, res) => {
+router.post("/", auth, authorizePermission('quotation.create'), async (req, res) => {
   try {
     const { customerName, customerEmail, customerPhone, items, discountPercent, notes, validityDays } = req.body;
 
-    // validate products
     const productIds = (items || []).map(i => i.product);
     const products = await Product.find({ _id: { $in: productIds } }).select("_id");
     const existing = new Set(products.map(p => String(p._id)));
@@ -65,7 +65,7 @@ router.post("/", auth, async (req, res) => {
 });
 
 // LIST
-router.get("/", auth, async (req, res) => {
+router.get("/", auth, authorizePermission('quotation.view'), async (req, res) => {
   try {
     const { page = 1, limit = 10, search = "" } = req.query;
     const filter = search
@@ -88,7 +88,7 @@ router.get("/", auth, async (req, res) => {
 });
 
 // GET BY ID
-router.get("/:id", auth, async (req, res) => {
+router.get("/:id", auth, authorizePermission('quotation.view'), async (req, res) => {
   try {
     const q = await Quotation.findById(req.params.id).populate("items.product", "itemName code price");
     if (!q) return res.status(404).json({ error: "Quotation not found" });
@@ -99,7 +99,7 @@ router.get("/:id", auth, async (req, res) => {
 });
 
 // UPDATE
-router.put("/:id", auth, async (req, res) => {
+router.put("/:id", auth, authorizePermission('quotation.update'), async (req, res) => {
   try {
     const { customerName, customerEmail, customerPhone, items, discountPercent, notes, validityDays } = req.body;
 
@@ -130,7 +130,7 @@ router.put("/:id", auth, async (req, res) => {
 });
 
 // DELETE
-router.delete("/:id", auth, async (req, res) => {
+router.delete("/:id", auth, authorizePermission('quotation.delete'), async (req, res) => {
   try {
     const deleted = await Quotation.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ error: "Quotation not found" });

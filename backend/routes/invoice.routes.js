@@ -3,15 +3,16 @@ const router = express.Router();
 const Invoice = require('../models/invoice.model');
 const Product = require('../models/product.model');
 const auth = require('../middleware/auth.middleware');
+const authorizePermission = require('../middleware/rbac.middleware');
 const { sendInvoiceEmail } = require('../utils/mailer');
 const checkLowStock = require('../utils/stockAlert'); 
 const Counter = require('../models/counter.model');
 
-router.post('/', auth, async (req, res) => {
+router.post('/', auth, authorizePermission('invoice.create'), async (req, res) => {
   try {
     const { name, address, land, phone, email, products, status } = req.body;
     let totalInvoiceValue = 0;
-    const alertPromises = []; // store all low-stock alert promises
+    const alertPromises = [];
 
     for (let p of products) {
       const prod = await Product.findById(p.productId);
@@ -21,26 +22,18 @@ router.post('/', auth, async (req, res) => {
         }
         prod.qty -= p.qty;
         await prod.save();
-        // 🔥 fire alert asynchronously, don't await
         alertPromises.push(checkLowStock(prod));
-
-        
       }
       const baseValue = p.qty * p.rate;
-
-      // ✅ get GST from product
       const gstPercent = prod?.gst || 0;
-
       const gstAmount = (baseValue * gstPercent) / 100;
       const cgst = gstAmount / 2;
       const sgst = gstAmount / 2;
 
-      // ✅ attach GST fields
       p.gst = gstPercent;
       p.gstAmount = gstAmount;
       p.cgst = cgst;
       p.sgst = sgst;
-      // ✅ final total
       p.totalValue = baseValue + gstAmount;
 
       totalInvoiceValue += p.totalValue;
@@ -55,24 +48,20 @@ router.post('/', auth, async (req, res) => {
 
     await invoice.save();
 
-    // ✅ Send email
     if (email) {
-  sendInvoiceEmail(email, invoice)
-    .then(() => console.log('Invoice email sent to', email))
-    .catch(err => console.error('Email send failed:', err));
-}
+      sendInvoiceEmail(email, invoice)
+        .then(() => console.log('Invoice email sent to', email))
+        .catch(err => console.error('Email send failed:', err));
+    }
 
-res.json(invoice); // return immediately 🚀
-
+    res.json(invoice);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-
-
 // GET all invoices
-router.get('/', auth, async (req, res) => {
+router.get('/', auth, authorizePermission('invoice.view'), async (req, res) => {
   try {
     const invoices = await Invoice.find().sort({ createdAt: -1 });
     res.json(invoices);
@@ -82,7 +71,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 // GET single invoice
-router.get('/:id', auth, async (req, res) => {
+router.get('/:id', auth, authorizePermission('invoice.view'), async (req, res) => {
   try {
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
@@ -93,13 +82,12 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 // PUT update invoice
-router.put('/:id', auth, async (req, res) => {
+router.put('/:id', auth, authorizePermission('invoice.update'), async (req, res) => {
   try {
     const { name, address, land, phone, email, products, status, date } = req.body;
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    // ✅ Revert old product quantities
     for (let old of invoice.products) {
       const prod = await Product.findById(old.productId);
       if (prod) {
@@ -108,7 +96,6 @@ router.put('/:id', auth, async (req, res) => {
       }
     }
 
-    // ✅ Update totals with new products
     let totalInvoiceValue = 0;
     for (let p of products) {
       const prod = await Product.findById(p.productId);
@@ -131,7 +118,6 @@ router.put('/:id', auth, async (req, res) => {
       totalInvoiceValue += p.totalValue;
     }
 
-    // ✅ Update invoice fields
     invoice.name = name;
     invoice.address = address;
     invoice.land = land;
@@ -152,12 +138,11 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 // DELETE invoice
-router.delete('/:id', auth, async (req, res) => {
+router.delete('/:id', auth, authorizePermission('invoice.delete'), async (req, res) => {
   try {
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    // ✅ Revert product qty when deleting
     for (let p of invoice.products) {
       const prod = await Product.findById(p.productId);
       if (prod) {
@@ -175,7 +160,6 @@ router.delete('/:id', auth, async (req, res) => {
 
 async function generateInvoiceNumber() {
   const now = new Date();
-
   const year = now.getFullYear();
   const nextYear = year + 1;
 
@@ -193,9 +177,7 @@ async function generateInvoiceNumber() {
   );
 
   const number = String(counter.value).padStart(6, '0');
-
   return `INV/${fy}/${number}`;
 }
-
 
 module.exports = router;

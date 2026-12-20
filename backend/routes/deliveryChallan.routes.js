@@ -1,9 +1,11 @@
 const express = require("express");
 const router = express.Router();
 const DeliveryChallan = require("../models/deliveryChallan.model");
+const auth = require("../middleware/auth.middleware");
+const authorizePermission = require("../middleware/rbac.middleware");
 
 // CREATE
-router.post("/", async (req, res) => {
+router.post("/", auth, authorizePermission('challan.create'), async (req, res) => {
   try {
     const challan = new DeliveryChallan(req.body);
     await challan.save();
@@ -14,7 +16,7 @@ router.post("/", async (req, res) => {
 });
 
 // LIST with search & pagination
-router.get("/", async (req, res) => {
+router.get("/", auth, authorizePermission('challan.view'), async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const pageSize = parseInt(req.query.pageSize) || 10;
@@ -40,7 +42,7 @@ router.get("/", async (req, res) => {
 });
 
 // GET single
-router.get("/:id", async (req, res) => {
+router.get("/:id", auth, authorizePermission('challan.view'), async (req, res) => {
   try {
     const challan = await DeliveryChallan.findById(req.params.id);
     if (!challan) return res.status(404).json({ error: "Not found" });
@@ -51,7 +53,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // UPDATE
-router.put("/:id", async (req, res) => {
+router.put("/:id", auth, authorizePermission('challan.update'), async (req, res) => {
   try {
     const challan = await DeliveryChallan.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json(challan);
@@ -61,7 +63,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // DELETE
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", auth, authorizePermission('challan.delete'), async (req, res) => {
   try {
     await DeliveryChallan.findByIdAndDelete(req.params.id);
     res.json({ message: "Deleted successfully" });
