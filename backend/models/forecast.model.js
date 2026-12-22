@@ -10,10 +10,10 @@ const forecastSchema = new Schema({
   dailyDemandRate: { type: Number, default: null },
   modelName: {
     type: String,
-    enum: ['RandomForestRegressor', 'ExponentialSmoothing', 'MovingAverage', 'None'],
+    enum: ['RandomForestRegressor', 'ExponentialSmoothing', 'MovingAverage', 'SeasonalNaive', 'Naive', 'None'],
     default: 'None'
   },
-  modelVersion: { type: String, default: '1.0.0' },
+  modelVersion: { type: String, default: '2.0.0' },
   forecastStatus: {
     type: String,
     enum: ['ML_FORECAST', 'BASELINE_FORECAST', 'INSUFFICIENT_DATA'],

@@ -1,18 +1,20 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router, NavigationEnd } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute, NavigationEnd } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { PurchaseService } from '../purchase';
+import { StatementService } from '../statement.service';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { CanDirective } from '../../auth/permission.directive';
 
 @Component({
   selector: 'app-purchase-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, NgxPaginationModule],
+  imports: [CommonModule, RouterModule, FormsModule, NgxPaginationModule, CanDirective],
   templateUrl: './purchase-list.html',
   styleUrls: ['./purchase-list.css']
 })
@@ -39,7 +41,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
   // Pagination
   page: number = 1;
   itemsPerPage: number = 5;
-  pageSizes: number[] = [5, 10, 25, 50];
+  pageSizes: number[] = [5, 10, 20, 50, 100];
 
 
   // Dropdown options like Salesforce/QuickBooks
@@ -65,17 +67,38 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
     { label: 'All Suppliers Statement', value: 'all-suppliers', icon: 'groups' }
   ];
 
+  targetPurchaseId: string | null = null;
   private routerSub!: Subscription;
 
   constructor(
     private service: PurchaseService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute,
+    private statementService: StatementService
   ) {}
 
   ngOnInit() {
+    this.route.queryParams.subscribe(params => {
+      if (params['id']) {
+        this.targetPurchaseId = params['id'];
+        this.expandedId = params['id'];
+      }
+      if (params['invoiceNumber']) {
+        this.searchText = params['invoiceNumber'];
+      }
+    });
+
     this.service.getPurchases().subscribe((res: any) => {
       this.purchases = res || [];
       this.applyFilters();
+      if (this.targetPurchaseId) {
+        this.expandedId = this.targetPurchaseId;
+        const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
+        if (targetIdx !== -1) {
+          this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+        }
+      }
+
     });
   }
 
@@ -107,6 +130,14 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       const idx = this.purchases.findIndex(p => p._id === this.editingId);
       this.purchases[idx] = this.backupPurchase;
       this.applyFilters();
+      if (this.targetPurchaseId) {
+        this.expandedId = this.targetPurchaseId;
+        const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
+        if (targetIdx !== -1) {
+          this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+        }
+      }
+
     }
     this.editingId = null;
     this.backupPurchase = null;
@@ -122,12 +153,35 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       (sum: number, prod: any) => sum + (prod.qty * prod.purchasePrice), 0
     );
 
+    const discount = Number(purchase.discount || 0);
+    const netPayable = Math.max(0, purchase.totalValue - discount);
+
+    if (purchase.paymentStatus === 'Paid') {
+      purchase.paidAmount = netPayable;
+      purchase.balanceAmount = 0;
+    } else if (purchase.paymentStatus === 'Pending') {
+      purchase.paidAmount = 0;
+      purchase.balanceAmount = netPayable;
+    } else {
+      purchase.paidAmount = Number(purchase.paidAmount || 0);
+      purchase.balanceAmount = Math.max(0, netPayable - purchase.paidAmount);
+    }
+
+
     this.service.updatePurchase(purchase._id, purchase).subscribe({
       next: () => {
         this.savingId = null;
         this.editingId = null;
         this.backupPurchase = null;
         this.applyFilters();
+      if (this.targetPurchaseId) {
+        this.expandedId = this.targetPurchaseId;
+        const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
+        if (targetIdx !== -1) {
+          this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+        }
+      }
+
       },
       error: (err: any) => { this.savingId = null; console.error('Update failed:', err); }
     });
@@ -139,6 +193,14 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
         next: () => {
           this.purchases = this.purchases.filter(p => p._id !== id);
           this.applyFilters();
+      if (this.targetPurchaseId) {
+        this.expandedId = this.targetPurchaseId;
+        const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
+        if (targetIdx !== -1) {
+          this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+        }
+      }
+
         },
         error: (err: any) => console.error('Delete failed:', err)
       });
@@ -149,11 +211,13 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
     let data = [...this.purchases];
 
     if (this.searchText) {
-      const lower = this.searchText.toLowerCase();
+      const lower = this.searchText.toLowerCase().trim();
       data = data.filter(p =>
-        p.supplierId?.name?.toLowerCase().includes(lower) ||
+        (p.invoiceNumber && p.invoiceNumber.toLowerCase().includes(lower)) ||
+        (p.supplierId?.name && p.supplierId.name.toLowerCase().includes(lower)) ||
         p.products?.some((prod: any) =>
-          prod.productId?.itemName?.toLowerCase().includes(lower)
+          (prod.productId?.itemName && prod.productId.itemName.toLowerCase().includes(lower)) ||
+          (prod.itemName && prod.itemName.toLowerCase().includes(lower))
         )
       );
     }
@@ -170,14 +234,24 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       data.sort((a, b) => {
         if (this.sortBy === 'dateAsc') return new Date(a.invoiceDate).getTime() - new Date(b.invoiceDate).getTime();
         if (this.sortBy === 'dateDesc') return new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime();
-        if (this.sortBy === 'valueAsc') return (a.totalValue || 0) - (b.totalValue || 0);
-        if (this.sortBy === 'valueDesc') return (b.totalValue || 0) - (a.totalValue || 0);
+        if (this.sortBy === 'amountAsc' || this.sortBy === 'valueAsc') return (a.totalValue || 0) - (b.totalValue || 0);
+        if (this.sortBy === 'amountDesc' || this.sortBy === 'valueDesc') return (b.totalValue || 0) - (a.totalValue || 0);
+        if (this.sortBy === 'supplier') return String(a.supplierId?.name || '').localeCompare(String(b.supplierId?.name || ''));
         return 0;
       });
     }
 
     this.filteredPurchases = data;
     this.totalAmount = data.reduce((sum, p) => sum + (p.totalValue || 0), 0);
+    const totalPages = Math.max(1, Math.ceil(this.filteredPurchases.length / this.itemsPerPage));
+    if (this.page > totalPages) { this.page = totalPages; }
+  }
+
+  onPageSizeChange(size: number | string) {
+    const parsed = Number(size);
+    if (!this.pageSizes.includes(parsed)) return;
+    this.itemsPerPage = parsed;
+    this.page = 1;
   }
 
   getDateRange() {
@@ -221,63 +295,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const supplierPurchases = this.purchases.filter(p => p.supplierId?._id === supplier._id);
-
-    if (!supplierPurchases.length) {
-      alert('No purchase records found for this supplier.');
-      return;
-    }
-
-    const doc = new jsPDF();
-
-    doc.setFontSize(16);
-    doc.setTextColor(30);
-    doc.text(this.businessName, 14, 16);
-
-    doc.setFontSize(12);
-    doc.setTextColor(60);
-    doc.text('Supplier Account Statement', 14, 24);
-
-    doc.setFontSize(10);
-    doc.setTextColor(80);
-    doc.text(`Supplier: ${supplier.name || '-'}`, 14, 32);
-    if (supplier.contact) doc.text(`Contact: ${supplier.contact}`, 14, 38);
-
-    doc.setFontSize(9);
-    doc.setTextColor(110);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, supplier.contact ? 44 : 38);
-
-    const tableData = supplierPurchases.map(p => [
-      p.invoiceDate ? new Date(p.invoiceDate).toLocaleDateString() : '-',
-      p.paymentStatus || 'Pending',
-      (p.products || []).map((prod: any) =>
-        `${prod.productId?.itemName || prod.itemName || 'Item'} x${prod.qty}`
-      ).join(', '),
-      (p.totalValue || 0).toFixed(2)
-    ]);
-
-    const totalAmount = supplierPurchases.reduce((sum, p) => sum + (p.totalValue || 0), 0);
-
-    autoTable(doc, {
-      startY: supplier.contact ? 50 : 44,
-      head: [['Date', 'Status', 'Products', 'Total (INR)']],
-      body: tableData,
-      theme: 'grid',
-      headStyles: { fillColor: [99, 102, 241], textColor: 255, fontStyle: 'bold' },
-      styles: { fontSize: 9, cellPadding: 4 },
-      columnStyles: { 3: { halign: 'right' } }
-    });
-
-    const finalY = (doc as any).lastAutoTable?.finalY || 50;
-    doc.setFontSize(10);
-    doc.setTextColor(30);
-    doc.text(`Total Purchases: ${supplierPurchases.length}`, 14, finalY + 10);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Total Amount: INR ${totalAmount.toFixed(2)}`, 14, finalY + 18);
-    doc.setFont('helvetica', 'normal');
-
-    const safeSupplierName = (supplier.name || 'supplier').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-    doc.save(`statement-${safeSupplierName}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    // Download official high-fidelity statement PDF from backend with real Wigro Green Tech data
+    this.statementService.downloadPdf(supplier._id, {}, supplier.name);
   }
 }

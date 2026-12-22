@@ -3,12 +3,7 @@ const Purchase = require('../models/purchase.model');
 const Supplier = require('../models/supplier.model');
 const PDFDocument = require('pdfkit');
 
-const COMPANY_NAME     = process.env.COMPANY_NAME     || 'WIGRO GREEN TECH';
-const COMPANY_SUBTITLE = process.env.COMPANY_SUBTITLE || '(Your One-Stop, Well Equipped Agro Clinic)';
-const COMPANY_ADDRESS  = process.env.COMPANY_ADDRESS  || '310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141';
-const COMPANY_GST      = process.env.COMPANY_GST      || '33GFTPP1334G1Z9';
-const COMPANY_PHONE    = process.env.COMPANY_PHONE    || '63830 26582, 94882 35216';
-const COMPANY_EMAIL    = process.env.COMPANY_EMAIL    || 'wigrogreentech@gmail.com';
+const { getBusinessSettings } = require('../services/businessSettings.service');
 
 /**
  * Helper: Resolve date range filters
@@ -350,6 +345,10 @@ async function exportSupplierWise(req, res, { supplierId, start, end, rangeType,
     { totalPurchases: 0, totalBills: 0, totalProducts: 0, totalQuantity: 0, totalAmount: 0, paidCount: 0, pendingCount: 0 }
   );
 
+  const biz = await getBusinessSettings();
+  const COMPANY_NAME = biz.businessName;
+  const COMPANY_ADDRESS = biz.address;
+  const COMPANY_GST = biz.gstin;
   const filename = `${supplier.name.replace(/[^a-zA-Z0-9]/g, '_')}_Purchase_Statement`;
 
   if (format === 'csv' || format === 'excel') {
@@ -540,6 +539,10 @@ async function exportAllSuppliers(req, res, { start, end, rangeType, format }) {
     { totalBills: 0, totalProducts: 0, totalQuantity: 0, totalAmount: 0, paidCount: 0, pendingCount: 0 }
   );
 
+  const biz = await getBusinessSettings();
+  const COMPANY_NAME = biz.businessName;
+  const COMPANY_ADDRESS = biz.address;
+  const COMPANY_GST = biz.gstin;
   const filename = `All_Suppliers_Purchase_Statement`;
 
   if (format === 'csv' || format === 'excel') {

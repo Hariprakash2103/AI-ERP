@@ -1,0 +1,185 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface border border-border rounded-2xl p-5 shadow-soft">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+        <lucide-icon [name]="icons.TrendingUp" class="w-5 h-5"></lucide-icon>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-textPrimary">Demand Forecast</h1>
+        <p class="text-xs text-textSecondary">Honest separation of ML Forecast, Statistical Baseline, and Insufficient Historical Data</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select [(ngModel)]="granularity" (change)="loadData()" class="px-3 py-2 text-xs rounded-xl bg-background border border-border text-textPrimary">
+        <option value="WEEKLY">Weekly</option>
+        <option value="MONTHLY">Monthly</option>
+      </select>
+      <select [(ngModel)]="horizonDays" class="px-3 py-2 text-xs rounded-xl bg-background border border-border text-textPrimary">
+        <option [ngValue]="14">Next 14 Days</option>
+        <option [ngValue]="30">Next 30 Days</option>
+        <option [ngValue]="60">Next 60 Days</option>
+        <option [ngValue]="90">Next 90 Days</option>
+      </select>
+      <button *appCan="'forecast.run'" (click)="generate()" [disabled]="generating"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 disabled:opacity-50">
+        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        {{ generating ? 'Running...' : 'Generate Forecasts' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="message" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-medium">{{ message }}</div>
+  <div *ngIf="error" class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-medium">{{ error }}</div>
+
+  <!-- Historical Demand vs Forecast Chart -->
+  <div *ngIf="selectedRow" class="bg-surface border border-border rounded-2xl p-5 shadow-soft">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+      <div>
+        <h2 class="text-base font-bold text-textPrimary flex items-center gap-2">
+          <lucide-icon [name]="icons.BarChart2" class="w-4 h-4 text-primary"></lucide-icon>
+          Historical Demand vs Forecast — {{ selectedRow.itemName }}
+        </h2>
+        <p class="text-xs text-textSecondary mt-0.5">
+          {{ selectedRow.forecast?.statusReason || 'Click any product row below to inspect its chronological demand curve.' }}
+        </p>
+      </div>
+      <span class="px-2.5 py-1 rounded-full text-xs font-bold self-start" [ngClass]="getStatusBadgeClass(selectedRow.forecast?.forecastStatus)">
+        {{ getStatusLabel(selectedRow.forecast?.forecastStatus) }}
+      </span>
+    </div>
+
+    <div class="h-64" *ngIf="(selectedRow.historicalSeries?.length || 0) > 0; else noChartData">
+      <canvas baseChart [data]="chartData" [options]="chartOptions" type="line"></canvas>
+    </div>
+    <ng-template #noChartData>
+      <div class="h-40 flex items-center justify-center text-xs text-textSecondary border border-dashed border-border rounded-xl">
+        No historical sales transactions recorded for this product yet.
+      </div>
+    </ng-template>
+
+    <!-- Evidence-Based Explanation Card -->
+    <div *ngIf="selectedRow.mrp?.explanation as exp" class="mt-5 pt-4 border-t border-border space-y-3 text-xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="font-bold text-sm text-textPrimary">{{ exp.headline }}</div>
+        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary self-start">
+          {{ exp.reliabilityLabel }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="p-3 rounded-xl bg-background border border-border">
+          <div class="font-semibold text-textPrimary mb-1">What is predicted &amp; period</div>
+          <p class="text-textSecondary">{{ exp.predictionTarget }}</p>
+          <p class="text-[11px] text-textSecondary mt-1">{{ exp.dataBasis }}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-background border border-border">
+          <div class="font-semibold text-textPrimary mb-1">Why reorder is / isn't suggested</div>
+          <p class="text-textSecondary">{{ exp.whyReorder }}</p>
+          <p class="text-[11px] text-primary font-medium mt-1">Next step: {{ exp.nextAction }}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-background border border-border">
+          <div class="font-semibold text-textPrimary mb-1">Key factors</div>
+          <ul class="list-disc pl-4 space-y-0.5 text-textSecondary">
+            <li *ngFor="let f of exp.keyFactors">{{ f }}</li>
+          </ul>
+        </div>
+      </div>
+
+      <div *ngIf="exp.limitations?.length" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 space-y-1">
+        <div class="font-semibold">Data limitations &amp; assumptions</div>
+        <ul class="list-disc pl-4 space-y-0.5">
+          <li *ngFor="let lim of exp.limitations">{{ lim }}</li>
+        </ul>
+      </div>
+
+      <p class="text-[11px] text-textSecondary italic">
+        <strong>Forecast uncertainty vs accuracy:</strong> {{ exp.uncertaintyNote }}
+        <span *ngIf="selectedRow.bestEvaluation?.mae !== null && selectedRow.bestEvaluation?.mae !== undefined">
+          Past holdout error ({{ selectedRow.bestEvaluation.modelName }}): MAE {{ selectedRow.bestEvaluation.mae | number:'1.2-2' }} units/period
+          <span *ngIf="selectedRow.bestEvaluation.wape !== null"> · WAPE {{ selectedRow.bestEvaluation.wape | number:'1.1-2' }}%</span>.
+        </span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Forecast Table -->
+  <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+          <tr>
+            <th class="p-3">Product</th>
+            <th class="p-3 text-right">Hist. Avg / Period</th>
+            <th class="p-3 text-right">Forecast Demand</th>
+            <th class="p-3">Model / Status</th>
+            <th class="p-3 text-right">Data Points</th>
+            <th class="p-3 text-right">Current Stock</th>
+            <th class="p-3 text-right">Safety Stock</th>
+            <th class="p-3 text-right">Reorder Point</th>
+            <th class="p-3 text-right">Pending PO</th>
+            <th class="p-3 text-right">Recommended PO</th>
+            <th class="p-3">Stockout Risk</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          <tr *ngFor="let row of rows" (click)="selectProduct(row)"
+            class="hover:bg-primary/5 cursor-pointer transition"
+            [ngClass]="selectedRow?.productId === row.productId ? 'bg-primary/10' : ''">
+            <td class="p-3">
+              <div class="font-bold text-textPrimary">{{ row.itemName }}</div>
+              <div class="text-[10px] text-textSecondary">{{ row.category }} · {{ row.code }}</div>
+            </td>
+            <td class="p-3 text-right font-medium text-textPrimary">
+              {{ row.averageHistoricalDemand | number:'1.1-2' }}
+              <div class="text-[10px] text-textSecondary">{{ row.totalSold }} total sold</div>
+            </td>
+            <td class="p-3 text-right font-bold text-textPrimary">
+              <ng-container *ngIf="row.forecast?.forecastQuantity !== null && row.forecast?.forecastQuantity !== undefined; else noForecastVal">
+                {{ row.forecast.forecastQuantity | number:'1.0-2' }} {{ row.unit }}
+                <div class="text-[10px] text-textSecondary">{{ row.forecast.forecastPeriod }}</div>
+              </ng-container>
+              <ng-template #noForecastVal>
+                <span class="text-amber-500 font-semibold">Insufficient Data</span>
+              </ng-template>
+            </td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold inline-block" [ngClass]="getStatusBadgeClass(row.forecast?.forecastStatus)">
+                {{ getStatusLabel(row.forecast?.forecastStatus) }}
+              </span>
+              <div class="text-[10px] text-textSecondary mt-0.5">{{ row.forecast?.modelName || 'None' }}</div>
+            </td>
+            <td class="p-3 text-right text-textSecondary">
+              {{ row.dataPointCount }} txns
+              <div class="text-[10px]">{{ row.nonZeroPeriods }}/{{ row.periodCount }} periods</div>
+            </td>
+            <td class="p-3 text-right font-bold" [ngClass]="row.currentStock <= row.minQty ? 'text-red-500' : 'text-textPrimary'">
+              {{ row.currentStock }}
+            </td>
+            <td class="p-3 text-right text-textPrimary">{{ row.mrp?.safetyStock ?? row.minQty }}</td>
+            <td class="p-3 text-right text-textSecondary">
+              {{ row.mrp?.reorderPoint !== null && row.mrp?.reorderPoint !== undefined ? row.mrp.reorderPoint : 'Lead time unset' }}
+            </td>
+            <td class="p-3 text-right text-textPrimary">{{ row.pendingPurchase }}</td>
+            <td class="p-3 text-right font-bold text-primary">{{ row.mrp?.recommendedQuantity ?? 0 }}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                [ngClass]="{
+                  'bg-red-500/15 text-red-500': row.mrp?.stockoutRisk === 'HIGH_RISK',
+                  'bg-amber-500/15 text-amber-500': row.mrp?.stockoutRisk === 'MEDIUM_RISK',
+                  'bg-emerald-500/15 text-emerald-500': row.mrp?.stockoutRisk === 'LOW_RISK',
+                  'bg-slate-500/15 text-slate-400': !row.mrp?.stockoutRisk || row.mrp?.stockoutRisk === 'UNKNOWN'
+                }">
+                {{ row.mrp?.stockoutRisk || 'UNKNOWN' }}
+              </span>
+            </td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="11" class="p-8 text-center text-textSecondary">No products found.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

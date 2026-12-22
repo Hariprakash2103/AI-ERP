@@ -14,7 +14,17 @@ import { Router, RouterModule } from '@angular/router';
   styleUrls: ['./add-purchase.css']
 })
 export class AddPurchaseComponent implements OnInit {
-  purchase: any = { products: [] };
+  purchase: any = {
+    supplierId: '',
+    invoiceDate: new Date().toISOString().slice(0, 10),
+    invoiceNumber: '',
+    paymentStatus: 'Pending',
+    paidAmount: 0,
+    discount: 0,
+    paymentMethod: 'Cash',
+    notes: '',
+    products: []
+  };
   allProducts: any[] = [];
   suppliers: any[] = [];
   showSupplierForm = false;
@@ -100,7 +110,67 @@ export class AddPurchaseComponent implements OnInit {
     return match ? match.itemName : '';
   }
 
+    getTotalPurchaseValue(): number {
+    if (!this.purchase?.products?.length) return 0;
+    return this.purchase.products.reduce(
+      (sum: number, p: any) => sum + (Number(p.qty || 0) * Number(p.purchasePrice || 0)),
+      0
+    );
+  }
+
+  getNetPayable(): number {
+    const total = this.getTotalPurchaseValue();
+    const discount = Number(this.purchase.discount || 0);
+    return Math.max(0, total - discount);
+  }
+
+  getBalanceDue(): number {
+    const net = this.getNetPayable();
+    const paid = Number(this.purchase.paidAmount || 0);
+    return Math.max(0, net - paid);
+  }
+
+  onPaymentStatusChange() {
+    const net = this.getNetPayable();
+    if (this.purchase.paymentStatus === 'Paid') {
+      this.purchase.paidAmount = net;
+    } else if (this.purchase.paymentStatus === 'Pending') {
+      this.purchase.paidAmount = 0;
+    }
+  }
+
+  onDiscountChange() {
+    if (this.purchase.paymentStatus === 'Paid') {
+      this.purchase.paidAmount = this.getNetPayable();
+    }
+  }
+
+  onPaidAmountChange() {
+    const net = this.getNetPayable();
+    const paid = Number(this.purchase.paidAmount || 0);
+    if (paid >= net && net > 0) {
+      this.purchase.paymentStatus = 'Paid';
+    } else if (paid <= 0) {
+      this.purchase.paymentStatus = 'Pending';
+    } else {
+      this.purchase.paymentStatus = 'Partial';
+    }
+  }
+
   save() {
+    this.purchase.totalValue = this.getTotalPurchaseValue();
+    const net = this.getNetPayable();
+    if (this.purchase.paymentStatus === 'Paid') {
+      this.purchase.paidAmount = net;
+      this.purchase.balanceAmount = 0;
+    } else if (this.purchase.paymentStatus === 'Pending') {
+      this.purchase.paidAmount = 0;
+      this.purchase.balanceAmount = net;
+    } else {
+      this.purchase.paidAmount = Number(this.purchase.paidAmount || 0);
+      this.purchase.balanceAmount = Math.max(0, net - this.purchase.paidAmount);
+    }
+
     this.service.addPurchase(this.purchase).subscribe(() => this.router.navigate(['/purchases']));
   }
 

@@ -20,6 +20,8 @@ import { NotoSansTamilBase64 } from "../../../assets/fonts/font-base64";
 import { environment } from '../../../environments/environment';
 import { LucideAngularModule, Plus, Download, Search, FileText, ChevronUp, ChevronDown, Trash2, Phone, Edit2, Check, X } from 'lucide-angular';
 import { forkJoin, Subject, takeUntil } from 'rxjs';
+import { CanDirective } from '../../auth/permission.directive';
+import { BusinessSettingsService } from '../../services/business-settings.service';
 
 @Component({
   selector: 'app-invoice-list',
@@ -32,7 +34,8 @@ import { forkJoin, Subject, takeUntil } from 'rxjs';
     HttpClientModule,
     // Icons for this component are registered globally in app.config.ts
     // (see LUCIDE_ICONS provider there).
-    LucideAngularModule
+    LucideAngularModule,
+    CanDirective
   ],
   templateUrl: './invoice-list.html',
   styleUrls: ['./invoice-list.css'],
@@ -115,7 +118,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     private router: Router,
     private http: HttpClient,
     private cdr: ChangeDetectorRef,
-    private renderer: Renderer2
+    private renderer: Renderer2,
+    private businessSettings: BusinessSettingsService
   ) {}
 
   ngOnInit() {
@@ -864,7 +868,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     return missing;
   }
 
-  generateGSTPDF(
+  async generateGSTPDF(
     summary: any,
     start: Date,
     end: Date,
@@ -873,6 +877,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     missingInvoiceNos: string[] = [],
     cancelledInvoiceNos: string[] = []
   ) {
+    const biz = this.businessSettings.settings();
+    const logoDataUrl = await this.businessSettings.loadLogoAsDataUrl();
     const doc = new jsPDF("p", "mm", "a4");
     const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -885,28 +891,28 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     doc.setFillColor(32, 55, 100);
     doc.rect(0, 0, pageWidth, 32, "F");
 
-    const logo = "/assets/logo.png";
+    const logo = logoDataUrl;
     doc.setFillColor(255, 255, 255);
     doc.roundedRect(12, 5, 26, 22, 2, 2, "F");
 
     try {
-      doc.addImage(logo, "PNG", 14, 7, 22, 18);
+      if (logo) doc.addImage(logo, "PNG", 14, 7, 22, 18);
     } catch (e) {
       console.warn("Logo failed to load for PDF:", e);
       doc.setFontSize(8);
       doc.setTextColor(255);
-      doc.text("WIGRO", 25, 15, { align: "center" });
+      doc.text(biz.businessName.slice(0, 8).toUpperCase(), 25, 15, { align: "center" });
     }
 
     doc.setTextColor(255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
-    doc.text("WIGRO GREEN TECH", pageWidth / 2, 14, { align: "center" });
+    doc.text(biz.businessName.toUpperCase(), pageWidth / 2, 14, { align: "center" });
 
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.text("310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141", pageWidth / 2, 21, { align: "center" });
-    doc.text("GSTIN: 33GFTPP1334G1Z9", pageWidth / 2, 26, { align: "center" });
+    if (biz.address) doc.text(biz.address, pageWidth / 2, 21, { align: "center" });
+    if (biz.gstin) doc.text(`GSTIN: ${biz.gstin}`, pageWidth / 2, 26, { align: "center" });
 
     doc.setTextColor(0);
     y = 42;

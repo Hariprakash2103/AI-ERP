@@ -6,6 +6,8 @@ const AuditLog = require('../models/auditLog.model');
 const auth = require('../middleware/auth.middleware');
 const authorizePermission = require('../middleware/rbac.middleware');
 const sseService = require('../services/sse.service');
+const auditService = require('../services/audit.service');
+const { getClientIp } = require('../utils/clientIp');
 
 // 1. LIVE EVENT STREAM (SSE)
 router.get('/live-activity', auth, authorizePermission('security.view'), (req, res) => {
@@ -76,8 +78,8 @@ router.get('/sessions', auth, authorizePermission('security.view'), async (req, 
   }
 });
 
-// 4. REVOKE SESSION BY SID
-router.post('/sessions/:sid/revoke', auth, authorizePermission('security.view'), async (req, res) => {
+// 4. REVOKE SESSION BY SID (requires security.manage, not read-only security.view)
+router.post('/sessions/:sid/revoke', auth, authorizePermission('security.manage'), async (req, res) => {
   try {
     const session = await Session.findOne({ sid: req.params.sid });
     if (!session) return res.status(404).json({ error: 'Session not found' });
@@ -91,7 +93,7 @@ router.post('/sessions/:sid/revoke', auth, authorizePermission('security.view'),
       action: 'SESSION_REVOKED',
       module: 'SECURITY',
       description: `Revoked active session ID: ${req.params.sid.substring(0, 8)}… via Security Panel`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 

@@ -29,7 +29,20 @@ const invoiceSchema = new Schema({
     }
   ],
 
-  totalInvoiceValue: Number
+  totalInvoiceValue: Number,
+
+  // Snapshot of business details at invoice creation time for historical accuracy
+  businessSnapshot: {
+    businessName: String,
+    businessSubtitle: String,
+    address: String,
+    phone: String,
+    email: String,
+    gstin: String,
+    logoUrl: String,
+    logoPublicId: String,
+    logoSource: { type: String, enum: ['default', 'cloudinary'] }
+  }
 }, { timestamps: true });
 
 invoiceSchema.index({ date: -1 });

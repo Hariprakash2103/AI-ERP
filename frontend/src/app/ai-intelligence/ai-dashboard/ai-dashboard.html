@@ -1,0 +1,261 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-surface border border-border rounded-2xl p-5 shadow-soft">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+          <lucide-icon [name]="icons.BrainCircuit" class="w-5 h-5"></lucide-icon>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-textPrimary">AI &amp; Inventory Intelligence</h1>
+          <p class="text-xs text-textSecondary">Random Forest Demand Forecasting, MRP Net Requirements &amp; Sustainable Supply Chain Control</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <select [(ngModel)]="granularity" (change)="loadAll()"
+        class="px-3 py-2 text-xs font-medium rounded-xl bg-background border border-border text-textPrimary">
+        <option value="WEEKLY">Weekly Aggregation</option>
+        <option value="MONTHLY">Monthly Aggregation</option>
+      </select>
+
+      <button *appCan="'forecast.train'" (click)="runTraining()" [disabled]="!!busyAction"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 disabled:opacity-50 transition">
+        <lucide-icon [name]="icons.Play" class="w-3.5 h-3.5"></lucide-icon>
+        {{ busyAction === 'train' ? 'Training...' : 'Train & Evaluate' }}
+      </button>
+
+      <button *appCan="'forecast.run'" (click)="runForecastGeneration()" [disabled]="!!busyAction"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-accent text-slate-900 hover:opacity-90 disabled:opacity-50 transition">
+        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        {{ busyAction === 'generate' ? 'Generating...' : 'Generate Forecasts' }}
+      </button>
+
+      <button *appCan="'mrp.calculate'" (click)="runMrpCalculation()" [disabled]="!!busyAction"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition">
+        <lucide-icon [name]="icons.Calculator" class="w-3.5 h-3.5"></lucide-icon>
+        {{ busyAction === 'mrp' ? 'Calculating...' : 'Run MRP & Alerts' }}
+      </button>
+
+      <button *appCan="'mrp.calculate'" (click)="openPolicyModal()"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-background border border-border text-textPrimary hover:bg-primary/10 transition">
+        <lucide-icon [name]="icons.Settings" class="w-3.5 h-3.5"></lucide-icon>
+        Policy
+      </button>
+    </div>
+  </div>
+
+  <!-- Feedback Banners -->
+  <div *ngIf="actionMessage" class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center gap-2">
+    <lucide-icon [name]="icons.CheckCircle2" class="w-4 h-4 shrink-0"></lucide-icon>
+    <span>{{ actionMessage }}</span>
+  </div>
+  <div *ngIf="actionError" class="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-medium flex items-center gap-2">
+    <lucide-icon [name]="icons.AlertTriangle" class="w-4 h-4 shrink-0"></lucide-icon>
+    <span>{{ actionError }}</span>
+  </div>
+
+  <!-- Model Training Status Banner -->
+  <div class="bg-surface border border-border rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="flex items-start gap-3">
+      <lucide-icon [name]="icons.Info" class="w-5 h-5 text-primary shrink-0 mt-0.5"></lucide-icon>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-bold text-textPrimary">Random Forest Model State:</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+            [ngClass]="modelState?.status === 'READY' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'">
+            {{ modelState?.status || 'NOT_TRAINED' }}
+          </span>
+          <span *ngIf="modelState?.modelVersion" class="text-[11px] text-textSecondary">v{{ modelState.modelVersion }}</span>
+          <span *ngIf="modelState?.bestGlobalModel" class="px-2 py-0.5 rounded-full text-[11px] bg-primary/10 text-primary font-semibold">
+            Best overall: {{ modelState.bestGlobalModel }}
+          </span>
+        </div>
+        <p class="text-xs text-textSecondary mt-1">
+          {{ modelState?.statusMessage || 'Model training has not been run yet. Dashboard loads never auto-retrain.' }}
+        </p>
+      </div>
+    </div>
+    <div *ngIf="modelState?.trainedAt" class="text-xs text-textSecondary shrink-0 text-right">
+      <div>Last trained: <strong class="text-textPrimary">{{ modelState.trainedAt | date:'medium' }}</strong></div>
+      <div *ngIf="modelState?.datasetVersion" class="text-[10px]">Dataset #{{ modelState.datasetVersion }}</div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="loading" class="p-10 text-center bg-surface border border-border rounded-2xl text-xs text-textSecondary">
+    Loading demand forecasts, stock position, and model status...
+  </div>
+
+  <ng-container *ngIf="!loading">
+  <!-- KPI Cards (Demand Forecast, Stock Availability, Reorder Recommendations, Risks) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-surface border border-border rounded-2xl p-5 shadow-soft" title="Products categorized by whether history supports Random Forest, simple statistical baseline, or manual review only.">
+      <div class="flex items-center justify-between text-xs text-textSecondary">
+        <span>1. Demand Forecast Coverage</span>
+        <lucide-icon [name]="icons.TrendingUp" class="w-4 h-4 text-primary"></lucide-icon>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-textPrimary">{{ forecastItems.length }} Products</div>
+      <div class="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+        <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">RF: {{ mlCount }}</span>
+        <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-500 font-semibold">Baseline: {{ baselineCount }}</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 font-semibold">Need Data: {{ insufficientCount }}</span>
+      </div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-5 shadow-soft" title="Total recommended reorders across all products after subtracting usable stock and confirmed incoming POs.">
+      <div class="flex items-center justify-between text-xs text-textSecondary">
+        <span>2. Reorder Recommendations</span>
+        <lucide-icon [name]="icons.PackageCheck" class="w-4 h-4 text-emerald-500"></lucide-icon>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-textPrimary">
+        {{ (mrpSummary.urgentReorder || 0) + (mrpSummary.reorderRequired || 0) }} Needed
+      </div>
+      <p class="mt-2 text-xs text-textSecondary">
+        Urgent: <strong class="text-red-500">{{ mrpSummary.urgentReorder || 0 }}</strong> ·
+        Est. Spend: <strong class="text-textPrimary">₹{{ (mrpSummary.totalRecommendedSpend || 0) | number:'1.0-0' }}</strong>
+      </p>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-5 shadow-soft" title="Active products projected to run out before supplier lead time (or 7 days if lead time is missing).">
+      <div class="flex items-center justify-between text-xs text-textSecondary">
+        <span>3. Risks &amp; Exceptions</span>
+        <lucide-icon [name]="icons.ShieldAlert" class="w-4 h-4 text-red-500"></lucide-icon>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-red-500">{{ mrpSummary.highRiskCount || 0 }} High Risk</div>
+      <p class="mt-2 text-xs text-textSecondary">
+        No lead time: <strong>{{ missingLeadTimeCount }}</strong> ·
+        Wastage check: <strong>{{ wastedWarningCount }}</strong>
+      </p>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-5 shadow-soft" title="Share of purchased stock recorded as wasted plus excess/dead stock exposure.">
+      <div class="flex items-center justify-between text-xs text-textSecondary">
+        <span>4. Stock Health &amp; Waste</span>
+        <lucide-icon [name]="icons.Leaf" class="w-4 h-4 text-emerald-500"></lucide-icon>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-textPrimary">{{ sustainabilitySummary.overallWastageRate ?? 0 }}%</div>
+      <p class="mt-2 text-xs text-textSecondary">
+        Dead Stock: <strong>{{ deadStockCount }}</strong> ·
+        Overstock: <strong>{{ overstockCount }}</strong>
+      </p>
+    </div>
+  </div>
+
+  <!-- Spotlight Prediction Explanation Card -->
+  <div *ngIf="topReorderItem?.explanation" class="bg-surface border border-border rounded-2xl p-5 shadow-soft space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Priority Decision Explanation</span>
+        <h2 class="text-base font-bold text-textPrimary mt-0.5">{{ topReorderItem.itemName }} — {{ topReorderItem.explanation.headline }}</h2>
+      </div>
+      <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-primary/10 text-primary self-start">
+        {{ topReorderItem.explanation.reliabilityLabel }}
+      </span>
+    </div>
+    <p class="text-xs text-textSecondary">{{ topReorderItem.explanation.predictionTarget }} {{ topReorderItem.explanation.dataBasis }}</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+      <div class="p-3 rounded-xl bg-background border border-border">
+        <div class="font-semibold text-textPrimary mb-1">Why this recommendation</div>
+        <p class="text-textSecondary">{{ topReorderItem.explanation.whyReorder }}</p>
+      </div>
+      <div class="p-3 rounded-xl bg-background border border-border">
+        <div class="font-semibold text-textPrimary mb-1">Recommended next action</div>
+        <p class="text-textSecondary">{{ topReorderItem.explanation.nextAction }}</p>
+      </div>
+    </div>
+    <p class="text-[11px] text-amber-600 dark:text-amber-400">
+      {{ topReorderItem.explanation.uncertaintyNote }}
+    </p>
+  </div>
+  </ng-container>
+
+  <!-- Quick Navigation Modules -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <a routerLink="/ai-intelligence/forecast" class="bg-surface border border-border rounded-2xl p-5 hover:border-primary transition group">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-textPrimary group-hover:text-primary transition">Demand Forecast</h3>
+        <lucide-icon [name]="icons.ArrowRight" class="w-4 h-4 text-textSecondary group-hover:text-primary"></lucide-icon>
+      </div>
+      <p class="text-xs text-textSecondary mt-1.5">Product-level ML vs Baseline vs Insufficient Data forecasts with Historical vs Forecast charts.</p>
+    </a>
+
+    <a routerLink="/ai-intelligence/mrp" class="bg-surface border border-border rounded-2xl p-5 hover:border-primary transition group">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-textPrimary group-hover:text-primary transition">MRP &amp; Purchase Recommendations</h3>
+        <lucide-icon [name]="icons.ArrowRight" class="w-4 h-4 text-textSecondary group-hover:text-primary"></lucide-icon>
+      </div>
+      <p class="text-xs text-textSecondary mt-1.5">Net requirements, Safety Stock, Reorder Points, PO approval workflow &amp; Goods Receipt.</p>
+    </a>
+
+    <a routerLink="/ai-intelligence/risk" class="bg-surface border border-border rounded-2xl p-5 hover:border-primary transition group">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-textPrimary group-hover:text-primary transition">Stockout, Overstock &amp; Dead Stock</h3>
+        <lucide-icon [name]="icons.ArrowRight" class="w-4 h-4 text-textSecondary group-hover:text-primary"></lucide-icon>
+      </div>
+      <p class="text-xs text-textSecondary mt-1.5">Days-until-stockout vs lead time, excess inventory valuation, and stagnant SKU detection.</p>
+    </a>
+
+    <a routerLink="/ai-intelligence/evaluation" class="bg-surface border border-border rounded-2xl p-5 hover:border-primary transition group">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-textPrimary group-hover:text-primary transition">Forecast Model Evaluation</h3>
+        <lucide-icon [name]="icons.ArrowRight" class="w-4 h-4 text-textSecondary group-hover:text-primary"></lucide-icon>
+      </div>
+      <p class="text-xs text-textSecondary mt-1.5">Chronological walk-forward validation comparing Moving Average, Exponential Smoothing &amp; Random Forest.</p>
+    </a>
+
+    <a routerLink="/ai-intelligence/sustainability" class="bg-surface border border-border rounded-2xl p-5 hover:border-primary transition group">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-textPrimary group-hover:text-primary transition">Sustainability Analytics</h3>
+        <lucide-icon [name]="icons.ArrowRight" class="w-4 h-4 text-textSecondary group-hover:text-primary"></lucide-icon>
+      </div>
+      <p class="text-xs text-textSecondary mt-1.5">Wastage rate (wasted/purchased), used stock, dead/slow-moving stock, and excess inventory value.</p>
+    </a>
+  </div>
+
+  <!-- Configurable Policy Modal -->
+  <div *ngIf="showPolicyModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+      <h2 class="text-lg font-bold text-textPrimary">MRP &amp; Sustainability Planning Policy</h2>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <label class="space-y-1">
+          <span class="text-textSecondary font-medium">Planning Horizon (Days)</span>
+          <input type="number" [(ngModel)]="policyDraft.planningHorizonDays" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-textSecondary font-medium">Dead Stock Threshold (Days)</span>
+          <input type="number" [(ngModel)]="policyDraft.deadStockDaysThreshold" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-textSecondary font-medium">Service Level Z-Score</span>
+          <input type="number" step="0.05" [(ngModel)]="policyDraft.serviceLevelZ" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-textSecondary font-medium">Overstock Multiplier (x)</span>
+          <input type="number" step="0.1" [(ngModel)]="policyDraft.overstockMultiplier" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-textSecondary font-medium">Min Overstock Units</span>
+          <input type="number" [(ngModel)]="policyDraft.overstockMinExcessUnits" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-textSecondary font-medium">Alert Cooldown (Hours)</span>
+          <input type="number" [(ngModel)]="policyDraft.lowStockAlertCooldownHours" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+        <label class="col-span-2 flex items-center gap-2 pt-1">
+          <input type="checkbox" [(ngModel)]="policyDraft.allowFallbackDefaultLeadTime" />
+          <span class="text-textPrimary font-medium">Allow fallback default lead time when Supplier &amp; Product lead times are unconfigured</span>
+        </label>
+        <label *ngIf="policyDraft.allowFallbackDefaultLeadTime" class="space-y-1 col-span-2">
+          <span class="text-textSecondary font-medium">Fallback Default Lead Time (Days)</span>
+          <input type="number" [(ngModel)]="policyDraft.defaultLeadTimeDays" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button (click)="showPolicyModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold border border-border text-textSecondary hover:bg-background">Cancel</button>
+        <button (click)="savePolicy()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90">Save Policy</button>
+      </div>
+    </div>
+  </div>
+</div>

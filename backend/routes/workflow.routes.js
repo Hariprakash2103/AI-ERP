@@ -7,6 +7,7 @@ const auth = require('../middleware/auth.middleware');
 const authorizePermission = require('../middleware/rbac.middleware');
 const { hasPermission } = require('../utils/permissionResolver');
 const auditService = require('../services/audit.service');
+const { getClientIp } = require('../utils/clientIp');
 
 // 1. GET ALL APPROVAL WORKFLOWS
 router.get('/', auth, async (req, res) => {
@@ -56,7 +57,7 @@ router.post('/', auth, async (req, res) => {
       resourceType: 'Workflow',
       resourceId: workflow._id,
       description: `Submitted a request for ${type.replace('_', ' ')}: ${reason}`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -116,7 +117,7 @@ router.post('/:id/approve', auth, async (req, res) => {
           resourceId: invoice._id,
           resourceName: invoice.invoiceNo,
           description: `Invoice ${invoice.invoiceNo} cancelled via approved workflow. Approved by: ${req.user.username}`,
-          ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+          ipAddress: getClientIp(req),
           userAgent: req.headers['user-agent']
         });
       }
@@ -139,7 +140,7 @@ router.post('/:id/approve', auth, async (req, res) => {
           oldValues: { qty: oldQty },
           newValues: { qty: product.qty },
           changedFields: ['qty'],
-          ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+          ipAddress: getClientIp(req),
           userAgent: req.headers['user-agent']
         });
       }
@@ -158,7 +159,7 @@ router.post('/:id/approve', auth, async (req, res) => {
       resourceType: 'Workflow',
       resourceId: workflow._id,
       description: `Approved request ${workflow._id} for ${workflow.type.replace('_', ' ')}`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -202,7 +203,7 @@ router.post('/:id/reject', auth, async (req, res) => {
       resourceType: 'Workflow',
       resourceId: workflow._id,
       description: `Rejected request ${workflow._id} for ${workflow.type.replace('_', ' ')}. Reason: ${comment || 'None provided'}`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -238,7 +239,7 @@ router.post('/:id/cancel', auth, async (req, res) => {
       resourceType: 'Workflow',
       resourceId: workflow._id,
       description: `Cancelled request ${workflow._id} by submitter.`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 

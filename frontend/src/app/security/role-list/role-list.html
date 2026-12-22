@@ -1,0 +1,208 @@
+<div class="role-root p-6 space-y-6">
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+      <h1 class="text-3xl font-black text-textPrimary tracking-tight">Security Roles & Policies</h1>
+      <p class="text-sm text-textSecondary font-medium">Manage corporate access tiers, clone default roles, and edit permission keys matrix.</p>
+    </div>
+    <button *appCan="'role.create'" (click)="openCreateRole()" class="flex items-center gap-2 px-5 py-3.5 bg-primary text-white text-sm font-black rounded-2xl shadow-premium hover-scale transition-all">
+      <lucide-icon [img]="icons.Plus" class="w-4 h-4"></lucide-icon>
+      Create Custom Role
+    </button>
+  </div>
+
+  <!-- Roles Grid Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" [class.loading-shimmer]="loading">
+    <div *ngFor="let role of roles" class="bg-surface border border-border rounded-3xl p-6 shadow-premium flex flex-col justify-between hover-scale group relative overflow-hidden">
+      <!-- Decorator tag for system role -->
+      <div *ngIf="role.isSystemRole" class="absolute -right-12 -top-12 w-24 h-24 bg-primary/5 rounded-full flex items-center justify-center shrink-0"></div>
+
+      <div class="space-y-4">
+        <!-- Card Title -->
+        <div class="flex justify-between items-start">
+          <div>
+            <h3 class="text-lg font-black text-textPrimary leading-tight flex items-center gap-2">
+              {{ role.name }}
+              <lucide-icon *ngIf="role.isSystemRole" [img]="icons.Shield" class="w-4 h-4 text-primary" title="System default role"></lucide-icon>
+            </h3>
+            <span class="text-[9px] font-black uppercase text-textSecondary tracking-widest bg-background px-2 py-0.5 border border-border rounded-md mt-1.5 inline-block">
+              {{ role.code }}
+            </span>
+          </div>
+          <span class="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider rounded-lg border"
+                [ngClass]="role.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-400 border-slate-500/20'">
+            {{ role.status }}
+          </span>
+        </div>
+
+        <p class="text-xs text-textSecondary font-semibold leading-relaxed line-clamp-2 h-8">{{ role.description || 'No description provided.' }}</p>
+
+        <!-- Stats details -->
+        <div class="grid grid-cols-2 gap-4 pt-2">
+          <div class="bg-background border border-border rounded-2xl p-3 text-center">
+            <div class="text-lg font-black text-primary">{{ role.permissions?.length || 0 }}</div>
+            <div class="text-[9px] font-black text-textSecondary uppercase tracking-widest mt-0.5">Permissions</div>
+          </div>
+          <div class="bg-background border border-border rounded-2xl p-3 text-center">
+            <div class="text-lg font-black text-accent">{{ getRoleUsersCount(role._id) }}</div>
+            <div class="text-[9px] font-black text-textSecondary uppercase tracking-widest mt-0.5">Active Users</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="flex items-center gap-2 border-t border-border pt-4 mt-6">
+        <button *appCan="'role.update'" (click)="openEditRole(role)" class="flex-1 py-2.5 bg-primary/10 hover:bg-primary text-primary hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-1.5">
+          <lucide-icon [img]="icons.Edit" class="w-3.5 h-3.5"></lucide-icon>
+          Edit Matrix
+        </button>
+        <button *appCan="'role.clone'" (click)="openCloneModal(role)" class="p-2.5 bg-accent/10 hover:bg-accent text-accent hover:text-white rounded-xl transition-all" title="Clone Role">
+          <lucide-icon [img]="icons.Copy" class="w-4 h-4"></lucide-icon>
+        </button>
+        <ng-container *appCan="'role.delete'">
+          <button *ngIf="!role.isSystemRole && getRoleUsersCount(role._id) === 0" (click)="deleteRole(role)" class="p-2.5 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white rounded-xl transition-all" title="Delete Role">
+            <lucide-icon [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+          </button>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROLE MATRIX DRAWER / MODAL -->
+  <div *ngIf="showEditor" class="fixed inset-0 z-50 overflow-y-auto flex justify-end">
+    <!-- Backdrop -->
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="showEditor = false"></div>
+
+    <!-- Drawer container -->
+    <div class="relative bg-surface border-l border-border w-full max-w-2xl h-screen shadow-2xl flex flex-col animate-scale-in">
+      <!-- Header -->
+      <div class="px-6 py-5 border-b border-border flex justify-between items-center bg-background/50 shrink-0">
+        <div>
+          <h3 class="text-xl font-black text-textPrimary tracking-tight">
+            {{ isEditing ? 'Edit Access Policy Matrix' : 'Provision Dynamic Role' }}
+          </h3>
+          <p class="text-xs text-textSecondary font-semibold">Assign action-level capabilities and resource privileges.</p>
+        </div>
+        <button (click)="showEditor = false" class="p-2 text-textSecondary hover:bg-primary/10 rounded-xl transition-all">
+          <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Scrollable content fields -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6 custom-scroll">
+        <!-- Core Form Inputs -->
+        <div class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Role Name</label>
+              <input type="text" [(ngModel)]="formRole.name" placeholder="Sales Executive" [disabled]="isEditing && formRole.code === 'SUPER_ADMIN'"
+                     class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all disabled:opacity-50">
+            </div>
+            <div class="space-y-2">
+              <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Unique Code</label>
+              <input type="text" [(ngModel)]="formRole.code" placeholder="SALES_EXEC" [disabled]="isEditing"
+                     class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all disabled:opacity-50 uppercase">
+            </div>
+          </div>
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Description</label>
+            <textarea [(ngModel)]="formRole.description" placeholder="Summarize dynamic access policy constraints..." rows="2"
+                      class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
+          </div>
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Policy Status</label>
+            <select [(ngModel)]="formRole.status" [disabled]="isEditing && formRole.code === 'SUPER_ADMIN'"
+                    class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all disabled:opacity-50">
+              <option value="ACTIVE">Active (In Use)</option>
+              <option value="INACTIVE">Inactive (Disabled)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Super Admin restriction notice -->
+        <div *ngIf="isEditing && formRole.code === 'SUPER_ADMIN'" class="p-4 bg-primary/5 border border-primary/20 rounded-2xl flex gap-3 items-center">
+          <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 text-primary shrink-0"></lucide-icon>
+          <p class="text-xs text-textSecondary font-semibold">
+            Super Admin system role possesses full access bypass. Editing its permissions registry is disabled.
+          </p>
+        </div>
+
+        <!-- Permissions Checkbox Matrix -->
+        <div class="space-y-6">
+          <h4 class="text-sm font-black text-textPrimary tracking-tight">Permissions Matrix Setup</h4>
+          
+          <div *ngFor="let cat of getPermissionCategories()" class="border border-border rounded-2xl overflow-hidden bg-background">
+            <!-- Category Header -->
+            <div class="px-5 py-4 border-b border-border bg-background/60 flex justify-between items-center select-none">
+              <div class="text-xs font-black text-textPrimary uppercase tracking-wider">{{ cat.moduleName }} Modules</div>
+              
+              <!-- Check-all button inside header -->
+              <button [disabled]="isEditing && formRole.code === 'SUPER_ADMIN'" 
+                      (click)="toggleCategoryAll(cat.moduleName, !isCategoryAllChecked(cat.moduleName))" 
+                      class="flex items-center gap-1.5 px-3 py-1.5 border border-border rounded-xl text-[9px] font-black uppercase tracking-wider hover:bg-primary/10 hover:text-primary transition-all disabled:opacity-40">
+                <lucide-icon [img]="isCategoryAllChecked(cat.moduleName) ? icons.CheckSquare : icons.Square" class="w-3.5 h-3.5"></lucide-icon>
+                Toggle Category
+              </button>
+            </div>
+
+            <!-- Permission items grid inside category -->
+            <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div *ngFor="let p of cat.permissions" 
+                   (click)="togglePermission(p.key)"
+                   [ngClass]="{ 'bg-primary/5': isPermissionChecked(p.key), 'border-primary/30': isPermissionChecked(p.key) }"
+                   class="border border-border/60 p-3 rounded-xl cursor-pointer hover:bg-surface-hover hover:border-primary/45 transition-all flex gap-3 items-start select-none">
+                <input type="checkbox" [checked]="isPermissionChecked(p.key)" [disabled]="isEditing && formRole.code === 'SUPER_ADMIN'" class="mt-0.5 accent-primary">
+                <div>
+                  <div class="text-xs font-bold text-textPrimary leading-tight">{{ p.displayName }}</div>
+                  <div class="text-[9px] text-textSecondary font-bold mt-1 uppercase tracking-widest leading-none">{{ p.key }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="px-6 py-4 border-t border-border flex justify-end gap-3 bg-background/50 shrink-0">
+        <button (click)="showEditor = false" class="px-5 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
+        <button [disabled]="isEditing && formRole.code === 'SUPER_ADMIN'" (click)="saveRole()" 
+                class="flex items-center gap-2 px-6 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/20 hover-scale transition-all disabled:opacity-40">
+          <lucide-icon [img]="icons.Save" class="w-4 h-4"></lucide-icon>
+          Save Policy
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROLE CLONE DIALOG -->
+  <div *ngIf="showCloneModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="closeCloneModal()"></div>
+    <div class="relative bg-surface border border-border w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-scale-in p-6 space-y-6">
+      <div>
+        <h3 class="text-xl font-black text-textPrimary tracking-tight">Clone Existing Role</h3>
+        <p class="text-xs text-textSecondary font-semibold">Copy policy setup from source: {{ sourceRoleToClone?.name }}</p>
+      </div>
+
+      <div class="space-y-4">
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Role Name</label>
+          <input type="text" [(ngModel)]="cloneName" placeholder="Custom Coordinator" 
+                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+        </div>
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Role Code</label>
+          <input type="text" [(ngModel)]="cloneCode" placeholder="COORD_CUSTOM" 
+                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all uppercase">
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <button (click)="closeCloneModal()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
+        <button (click)="confirmClone()" [disabled]="!cloneName || !cloneCode"
+                class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
+          Clone Policy
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -12,16 +12,11 @@ const statementController = require('../controllers/statement.controller');
 const path = require('path');
 const fs = require('fs');
 
-/* ─────────────────────────────────────────────────────────
-   COMPANY CONFIG  (defaults to Wigro Green Tech)
-───────────────────────────────────────────────────────── */
-const COMPANY_NAME     = process.env.COMPANY_NAME     || 'WIGRO GREEN TECH';
-const COMPANY_SUBTITLE = process.env.COMPANY_SUBTITLE || '(Your One-Stop, Well Equipped Agro Clinic)';
-const COMPANY_ADDRESS  = process.env.COMPANY_ADDRESS  || '310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141';
-const COMPANY_GST      = process.env.COMPANY_GST      || '33GFTPP1334G1Z9';
-const COMPANY_PHONE    = process.env.COMPANY_PHONE    || '63830 26582, 94882 35216';
-const COMPANY_EMAIL    = process.env.COMPANY_EMAIL    || 'wigrogreentech@gmail.com';
-const LOGO_PATH        = path.join(__dirname, '../public/logo.jpeg');
+const {
+  getBusinessSettings,
+  getDefaultSettings,
+  loadLogoBuffer,
+} = require('../services/businessSettings.service');
 
 /* ─────────────────────────────────────────────────────────
    HELPERS
@@ -270,7 +265,15 @@ async function getSupplierLedger({ supplierId, from, to, page = 1, limit = 15, s
 /* ─────────────────────────────────────────────────────────
    HIGH-FIDELITY LANDSCAPE PDF GENERATOR (A4 Landscape)
 ───────────────────────────────────────────────────────── */
-function generateLedgerPDF(doc, supplier, ledger, period) {
+function generateLedgerPDF(doc, supplier, ledger, period, businessSettings, logoBuffer) {
+  const biz = { ...getDefaultSettings(), ...(businessSettings || {}) };
+  const COMPANY_NAME = biz.businessName;
+  const COMPANY_SUBTITLE = biz.businessSubtitle || '';
+  const COMPANY_ADDRESS = biz.address;
+  const COMPANY_GST = biz.gstin || '';
+  const COMPANY_PHONE = biz.phone || '';
+  const COMPANY_EMAIL = biz.email || '';
+
   const INDIGO  = '#4338CA';
   const DARK    = '#0F172A';
   const GRAY    = '#64748B';
@@ -302,18 +305,22 @@ function generateLedgerPDF(doc, supplier, ledger, period) {
     y = 24;
 
     // Company Logo
-    if (fs.existsSync(LOGO_PATH)) {
+    let hasLogo = false;
+    if (logoBuffer) {
       try {
-        doc.image(LOGO_PATH, 30, y, { width: 50 });
+        doc.image(logoBuffer, 30, y, { width: 50 });
+        hasLogo = true;
       } catch (e) {
         console.error('Logo render error:', e);
       }
     }
 
     // Company Header Text
-    const compX = fs.existsSync(LOGO_PATH) ? 88 : 30;
+    const compX = hasLogo ? 88 : 30;
     doc.font('Helvetica-Bold').fontSize(14).fillColor(DARK).text(COMPANY_NAME, compX, y);
-    doc.font('Helvetica-Oblique').fontSize(7.5).fillColor(GRAY).text(COMPANY_SUBTITLE, compX, y + 15);
+    if (COMPANY_SUBTITLE) {
+      doc.font('Helvetica-Oblique').fontSize(7.5).fillColor(GRAY).text(COMPANY_SUBTITLE, compX, y + 15);
+    }
     doc.font('Helvetica').fontSize(7.5).fillColor('#334155').text(COMPANY_ADDRESS, compX, y + 25);
     doc.font('Helvetica-Bold').fontSize(7.5).fillColor(DARK).text(
       `GSTIN: ${COMPANY_GST}   |   Phone: ${COMPANY_PHONE}   |   Email: ${COMPANY_EMAIL}`,
@@ -545,7 +552,9 @@ router.get('/supplier/:supplierId/pdf', auth, authorizePermission('purchase.view
       res.send(pdf);
     });
 
-    generateLedgerPDF(doc, supplier, ledger, period);
+    const biz = await getBusinessSettings();
+    const logoBuffer = await loadLogoBuffer(biz);
+    generateLedgerPDF(doc, supplier, ledger, period, biz, logoBuffer);
     doc.end();
   } catch (err) {
     console.error('[Statement] /supplier/:id/pdf error:', err);
@@ -573,8 +582,9 @@ router.get('/supplier/:supplierId/csv', auth, authorizePermission('purchase.view
       return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
     };
 
+    const biz = await getBusinessSettings();
     const rows = [
-      [`${COMPANY_NAME} - Supplier Account Statement`],
+      [`${biz.businessName} - Supplier Account Statement`],
       [`Supplier: ${supplier.name}`, `Contact: ${supplier.contact || ''}`, `GST: ${supplier.gstNo || ''}`],
       [`Period: ${from || 'Beginning'} to ${to || 'Now'}`, `Generated: ${new Date().toLocaleString()}`],
       [],
@@ -629,20 +639,22 @@ router.get('/all/pdf', auth, authorizePermission('purchase.view'), async (req, r
       res.send(pdf);
     });
 
+    const biz = await getBusinessSettings();
+    const logoBuffer = await loadLogoBuffer(biz);
     let renderedCount = 0;
     for (let i = 0; i < suppliers.length; i++) {
       const s = suppliers[i];
       const ledger = await getSupplierLedger({ supplierId: s._id.toString(), from, to, page: 1, limit: 99999 });
       if (!ledger.allRows || ledger.allRows.length === 0) continue;
       if (renderedCount > 0) doc.addPage();
-      generateLedgerPDF(doc, s, ledger, period);
+      generateLedgerPDF(doc, s, ledger, period, biz, logoBuffer);
       renderedCount++;
     }
 
     if (renderedCount === 0) {
       const defaultSupplier = suppliers[0] || { name: 'All Suppliers', contact: '—', address: '—', gstNo: '—' };
       const emptyLedger = { openingBalance: 0, totalPurchase: 0, totalPaid: 0, closingBalance: 0, outstandingAmount: 0, allRows: [] };
-      generateLedgerPDF(doc, defaultSupplier, emptyLedger, period);
+      generateLedgerPDF(doc, defaultSupplier, emptyLedger, period, biz, logoBuffer);
     }
 
     doc.end();
@@ -667,8 +679,9 @@ router.get('/all/csv', auth, authorizePermission('purchase.view'), async (req, r
 
     const header = ['Supplier Name', 'Date', 'Invoice / Bill Number', 'Purchase PO Ref', 'Purchased Items', 'Total Qty', 'Purchase Gross (INR)', 'Discount (INR)', 'Paid Amount (INR)', 'GST Amount (INR)', 'Balance Due (INR)', 'Running Balance (INR)', 'Payment Method', 'Status', 'Notes / Remarks'];
 
+    const biz = await getBusinessSettings();
     const allRows = [
-      [`${COMPANY_NAME} - All Suppliers Account Statement`],
+      [`${biz.businessName} - All Suppliers Account Statement`],
       [`Period: ${from || 'Beginning'} to ${to || 'Now'}`, `Generated: ${new Date().toLocaleString()}`],
       [],
       header

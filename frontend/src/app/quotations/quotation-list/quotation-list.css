@@ -1,11 +1,12 @@
 .q-list {
-  max-width: 1100px;
-  margin: 20px auto;
-  padding: 20px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-  font-family: 'Segoe UI', Tahoma, sans-serif;
+  max-width: var(--page-max-width, 1440px);
+  margin: 0 auto;
+  padding: var(--card-pad-comfortable, 1.25rem);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-soft);
 }
 
 /* Header */
@@ -59,40 +60,46 @@ button.secondary:hover {
 
 .filters input {
   flex: 1;
-  padding: 8px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  min-width: 150px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border-radius: 0.5rem;
+  min-width: 180px;
 }
 
 .filters select {
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid #ddd;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
 }
 
 /* Table */
 .table {
   width: 100%;
   border-collapse: collapse;
+  color: var(--color-text-primary);
 }
 
 .table th {
-  background: #2980b9;
-  color: white;
-  padding: 10px;
+  background: var(--color-primary);
+  color: #ffffff;
+  padding: var(--cell-pad-compact, 0.55rem 0.875rem);
   text-align: left;
-  font-size: 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .table td {
-  border-bottom: 1px solid #eee;
-  padding: 10px;
-  font-size: 14px;
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--cell-pad-compact, 0.55rem 0.875rem);
+  font-size: 0.85rem;
 }
 
 .table tr:nth-child(even) {
-  background: #f9f9f9;
+  background: rgba(129, 140, 248, 0.04);
 }
 
 /* Actions */

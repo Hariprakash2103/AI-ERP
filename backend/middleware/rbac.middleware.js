@@ -1,5 +1,6 @@
 const { hasPermission } = require('../utils/permissionResolver');
 const auditService = require('../services/audit.service');
+const { getClientIp } = require('../utils/clientIp');
 
 function authorizePermission(permissionKey) {
   return async (req, res, next) => {
@@ -20,7 +21,7 @@ function authorizePermission(permissionKey) {
           description: `Unauthorized attempt to access API endpoint requiring permission: ${permissionKey}`,
           status: 'FAILED',
           severity: 'HIGH',
-          ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+          ipAddress: getClientIp(req),
           userAgent: req.headers['user-agent']
         });
 

@@ -7,6 +7,7 @@ const auth = require('../middleware/auth.middleware');
 const authorizePermission = require('../middleware/rbac.middleware');
 const checkLowStock = require('../utils/stockAlert');
 const auditService = require('../services/audit.service');
+const { getClientIp } = require('../utils/clientIp');
 const PurchaseRecommendation = require('../models/purchaseRecommendation.model');
 
 /* ===================================================
@@ -360,7 +361,7 @@ router.post('/:id/receive', auth, authorizePermission('purchase.update'), async 
       resourceId: String(purchase._id),
       resourceName: purchase.invoiceNumber,
       description: `Goods receipt completed for PO ${purchase.invoiceNumber}; inventory updated.`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -393,7 +394,7 @@ router.post('/:id/cancel-po', auth, authorizePermission('purchase.update'), asyn
       resourceId: String(purchase._id),
       resourceName: purchase.invoiceNumber,
       description: `Cancelled pending PO ${purchase.invoiceNumber}`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 

@@ -35,6 +35,7 @@
           <th>Name</th>
           <th>Contact</th>
           <th>GST No.</th>
+          <th>Lead Time (Days)</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -47,11 +48,12 @@
             <td>{{ supplier.name }}</td>
             <td>{{ supplier.contact }}</td>
             <td>{{ supplier.gstNo }}</td>
+            <td>{{ supplier.leadTimeDays !== null && supplier.leadTimeDays !== undefined ? supplier.leadTimeDays + ' d' : 'Unconfigured' }}</td>
             <td>
-              <button class="btn update" (click)="startEdit(supplier)">
+              <button *appCan="'supplier.update'" class="btn update" (click)="startEdit(supplier)">
                 ✏️ Update
               </button>
-              <button class="btn delete" (click)="deleteSupplier(supplier._id)">
+              <button *appCan="'supplier.delete'" class="btn delete" (click)="deleteSupplier(supplier._id)">
                 🗑 Delete
               </button>
             </td>
@@ -62,6 +64,7 @@
             <td><input [(ngModel)]="editData.name" /></td>
             <td><input [(ngModel)]="editData.contact" /></td>
             <td><input [(ngModel)]="editData.gstNo" /></td>
+            <td><input type="number" min="0" placeholder="Days" [(ngModel)]="editData.leadTimeDays" /></td>
             <td>
               <button class="btn save" (click)="saveUpdate(supplier._id)">
                 💾 Save

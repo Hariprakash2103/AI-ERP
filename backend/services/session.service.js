@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const Session = require('../models/session.model');
+const { getClientIp } = require('../utils/clientIp');
 
 function parseUserAgent(ua = '') {
   let browser = 'Unknown';
@@ -35,7 +36,7 @@ async function createSession(userId, req) {
   const sid = crypto.randomBytes(32).toString('hex');
   const ua = req.headers['user-agent'] || '';
   const { browser, operatingSystem, device } = parseUserAgent(ua);
-  const ipAddress = req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  const ipAddress = getClientIp(req);
 
   const session = new Session({
     sid,

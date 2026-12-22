@@ -19,6 +19,7 @@ import { forkJoin, interval, Subscription, of } from 'rxjs';
 import { switchMap, startWith, catchError } from 'rxjs/operators';
 import { Chart, registerables } from 'chart.js';
 import { AuthService } from '../auth/auth';
+import { BusinessSettingsService } from '../services/business-settings.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -153,7 +154,12 @@ export class Dashboard implements OnInit, OnDestroy {
     }
   };
 
-  constructor(private http: HttpClient, private cdr: ChangeDetectorRef, private authService: AuthService) {
+  constructor(
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef,
+    private authService: AuthService,
+    private businessSettings: BusinessSettingsService
+  ) {
     Chart.register(...registerables);
   }
 
@@ -628,7 +634,7 @@ export class Dashboard implements OnInit, OnDestroy {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(200, 205, 220);
     doc.text(
-      `Period: ${this.dateRange.toUpperCase()}   |   Generated: ${new Date().toLocaleString('en-IN')}`,
+      `${this.businessSettings.settings().businessName}   |   Period: ${this.dateRange.toUpperCase()}   |   Generated: ${new Date().toLocaleString('en-IN')}`,
       marginX, 23
     );
 

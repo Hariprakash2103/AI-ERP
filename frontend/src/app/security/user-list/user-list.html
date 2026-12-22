@@ -1,0 +1,443 @@
+<div class="user-root p-6 space-y-6">
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+      <h1 class="text-3xl font-black text-textPrimary tracking-tight">User Management Directory</h1>
+      <p class="text-sm text-textSecondary font-medium">Control access policies, user accounts, active sessions, and direct overrides.</p>
+    </div>
+    <button *appCan="'user.create'" (click)="openAddWizard()" class="flex items-center gap-2 px-5 py-3.5 bg-primary text-white text-sm font-black rounded-2xl shadow-premium hover-scale transition-all">
+      <lucide-icon [img]="icons.UserPlus" class="w-4 h-4"></lucide-icon>
+      Create User Account
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="bg-surface border border-border rounded-3xl p-5 flex flex-col md:flex-row gap-4 items-center shadow-premium">
+    <div class="relative flex-1 w-full">
+      <lucide-icon [img]="icons.Search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary"></lucide-icon>
+      <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="applyFilters()" placeholder="Search by name, username, email..." 
+             class="w-full bg-background border border-border rounded-2xl pl-11 pr-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+    </div>
+    <div class="flex flex-wrap sm:flex-nowrap gap-4 w-full md:w-auto">
+      <select [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()" 
+              class="bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all min-w-[140px] w-full sm:w-auto">
+        <option value="">All Statuses</option>
+        <option value="ACTIVE">Active</option>
+        <option value="INACTIVE">Inactive</option>
+        <option value="SUSPENDED">Suspended</option>
+        <option value="LOCKED">Locked</option>
+      </select>
+      <select [(ngModel)]="roleFilter" (ngModelChange)="applyFilters()" 
+              class="bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all min-w-[160px] w-full sm:w-auto">
+        <option value="">All Roles</option>
+        <option *ngFor="let role of rolesList" [value]="role._id">{{ role.name }}</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Users Table Card -->
+  <div class="bg-surface border border-border rounded-3xl overflow-hidden shadow-premium" [class.loading-shimmer]="loading">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border bg-background/50">
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Name / Username</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Contact Info</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Status</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Assigned Roles</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest text-right">Access Controls</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          <tr *ngFor="let user of filteredUsers" class="hover:bg-primary/5 transition-colors group">
+            <td class="px-6 py-5">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-white font-black text-sm shadow-premium uppercase">
+                  {{ (user.name || user.username || '?')[0] }}
+                </div>
+                <div>
+                  <div class="text-sm font-black text-textPrimary leading-none mb-1">{{ user.name || 'Unnamed Account' }}</div>
+                  <div class="text-xs text-textSecondary font-bold">&#64;{{ user.username }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-6 py-5">
+              <div class="text-xs font-bold text-textPrimary mb-1">{{ user.email }}</div>
+              <div class="text-xs text-textSecondary font-medium">{{ user.phone || 'No phone' }}</div>
+            </td>
+            <td class="px-6 py-5">
+              <span class="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border" [ngClass]="getStatusBadgeClass(user.status)">
+                {{ user.status }}
+              </span>
+            </td>
+            <td class="px-6 py-5">
+              <div class="flex flex-wrap gap-1.5">
+                <span *ngFor="let role of user.roles" class="px-2.5 py-1 bg-primary/10 text-primary text-[10px] font-bold rounded-lg">
+                  {{ role.name }}
+                </span>
+                <span *ngIf="!user.roles?.length" class="text-xs text-textSecondary italic">No assigned roles</span>
+              </div>
+            </td>
+            <td class="px-6 py-5 text-right">
+              <div class="flex items-center justify-end gap-2">
+                <button *appCan="'permission.view'" (click)="openEffectivePreview(user)" class="p-2.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl transition-all hover-scale" title="Effective Permissions">
+                  <lucide-icon [img]="icons.Shield" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button *appCan="'user.view_sessions'" (click)="openSessions(user)" class="p-2.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-xl transition-all hover-scale" title="Active Sessions">
+                  <lucide-icon [img]="icons.Lock" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button *appCan="'user.update'" (click)="openEditWizard(user)" class="p-2.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl transition-all hover-scale" title="Edit Profile">
+                  <lucide-icon [img]="icons.Edit2" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button *appCan="'user.reset_password'" (click)="openPasswordReset(user)" class="p-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-xl transition-all hover-scale" title="Reset Password">
+                  <lucide-icon [img]="icons.Key" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button *appCan="'user.force_logout'" (click)="forceLogout(user)" class="p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-xl transition-all hover-scale" title="Force Logout All">
+                  <lucide-icon [img]="icons.LogOut" class="w-4 h-4"></lucide-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="!filteredUsers.length && !loading">
+            <td colspan="5" class="py-12 text-center text-textSecondary">
+              <lucide-icon [img]="icons.Users" class="w-12 h-12 mx-auto text-border mb-3"></lucide-icon>
+              <p class="font-bold text-sm">No user accounts found matching current query.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Wizard Modal Backdrop & Wrapper -->
+  <div *ngIf="showWizard" class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="showWizard = false"></div>
+    
+    <div class="relative bg-surface border border-border w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh] animate-scale-in">
+      <!-- Wizard Header -->
+      <div class="px-6 py-5 border-b border-border flex justify-between items-center bg-background/50">
+        <div>
+          <h3 class="text-xl font-black text-textPrimary tracking-tight">
+            {{ isEditing ? 'Edit User Access policies' : 'Provision New User Account' }}
+          </h3>
+          <p class="text-xs text-textSecondary font-semibold">Step {{ wizardStep }} of 5: {{ getStepTitle(wizardStep) }}</p>
+        </div>
+        <button (click)="showWizard = false" class="p-2 text-textSecondary hover:bg-primary/10 rounded-xl transition-all">
+          <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Steps Indicator Ticker -->
+      <div class="px-6 py-4 bg-background border-b border-border flex items-center justify-between text-xs font-black uppercase tracking-wider text-textSecondary">
+        <span [class.text-primary]="wizardStep >= 1" class="flex items-center gap-1">Info <lucide-icon [img]="icons.ChevronRight" class="w-3.5 h-3.5"></lucide-icon></span>
+        <span [class.text-primary]="wizardStep >= 2" class="flex items-center gap-1">Roles <lucide-icon [img]="icons.ChevronRight" class="w-3.5 h-3.5"></lucide-icon></span>
+        <span [class.text-primary]="wizardStep >= 3" class="flex items-center gap-1">Overrides <lucide-icon [img]="icons.ChevronRight" class="w-3.5 h-3.5"></lucide-icon></span>
+        <span [class.text-primary]="wizardStep >= 4" class="flex items-center gap-1">Effective <lucide-icon [img]="icons.ChevronRight" class="w-3.5 h-3.5"></lucide-icon></span>
+        <span [class.text-primary]="wizardStep === 5" class="flex items-center gap-1">Confirm</span>
+      </div>
+
+      <!-- Step Content Area -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6 custom-scroll">
+        
+        <!-- STEP 1: User Profile Details -->
+        <div *ngIf="wizardStep === 1" class="space-y-4 animate-fade-in">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Full Name</label>
+              <input type="text" [(ngModel)]="formUser.name" placeholder="John Doe" 
+                     class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+            </div>
+            <div class="space-y-2">
+              <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Username</label>
+              <input type="text" [(ngModel)]="formUser.username" placeholder="johndoe" [disabled]="isEditing"
+                     class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all disabled:opacity-50">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Email Address</label>
+              <input type="email" [(ngModel)]="formUser.email" placeholder="john@example.com" 
+                     class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+            </div>
+            <div class="space-y-2">
+              <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Phone Number</label>
+              <input type="text" [(ngModel)]="formUser.phone" placeholder="9988776655" 
+                     class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+            </div>
+          </div>
+          <div *ngIf="!isEditing" class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Login Password</label>
+            <input type="password" [(ngModel)]="formUser.password" placeholder="At least 6 characters" 
+                   class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+          </div>
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Account Status</label>
+            <select [(ngModel)]="formUser.status" 
+                    class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+              <option value="ACTIVE">Active (Can Login)</option>
+              <option value="INACTIVE">Inactive (Disabled)</option>
+              <option value="SUSPENDED">Suspended (Blocked & Revoked)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- STEP 2: Roles Association -->
+        <div *ngIf="wizardStep === 2" class="space-y-4 animate-fade-in">
+          <p class="text-sm font-semibold text-textSecondary">Select one or more functional roles to assign to this account. Role policies will merge.</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div *ngFor="let role of rolesList" 
+                 (click)="toggleRole(role._id)" 
+                 [class.border-primary]="isRoleSelected(role._id)"
+                 [ngClass]="{ 'bg-primary/5': isRoleSelected(role._id) }"
+                 class="border border-border p-4 rounded-2xl cursor-pointer hover:bg-surface-hover hover:border-primary transition-all flex gap-3 items-start select-none">
+              <input type="checkbox" [checked]="isRoleSelected(role._id)" class="mt-1 accent-primary">
+              <div>
+                <div class="text-sm font-black text-textPrimary">{{ role.name }}</div>
+                <div class="text-xs text-textSecondary mt-1 font-medium leading-relaxed">{{ role.description || 'No description available.' }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: Granular Permission Overrides -->
+        <div *ngIf="wizardStep === 3" class="space-y-4 animate-fade-in">
+          <div class="p-4 bg-background border border-border rounded-2xl flex gap-3 items-center">
+            <lucide-icon [img]="icons.Info" class="w-5 h-5 text-primary shrink-0"></lucide-icon>
+            <p class="text-xs text-textSecondary leading-relaxed">
+              <strong>Overrides logic:</strong> Explicitly grant (Allow) or block (Deny) specific actions. Deny takes absolute precedence. Select <em>Inherit</em> to let the assigned Roles determine access.
+            </p>
+          </div>
+
+          <div class="space-y-4 max-h-[40vh] overflow-y-auto pr-2 custom-scroll">
+            <div *ngFor="let perm of permissionsList" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-background border border-border rounded-xl">
+              <div>
+                <div class="text-xs font-black text-textPrimary">{{ perm.displayName }}</div>
+                <div class="text-[10px] text-textSecondary font-bold uppercase mt-0.5 tracking-wider">{{ perm.module }} · {{ perm.key }}</div>
+              </div>
+              <select [value]="getOverrideType(perm.key)" 
+                      (change)="setOverrideType(perm.key, $any($event.target).value)"
+                      [ngClass]="{
+                        'bg-emerald-500/10': getOverrideType(perm.key) === 'ALLOW',
+                        'bg-red-500/10': getOverrideType(perm.key) === 'DENY'
+                      }"
+                      [class.text-emerald-400]="getOverrideType(perm.key) === 'ALLOW'"
+                      [class.text-red-400]="getOverrideType(perm.key) === 'DENY'"
+                      class="border border-border rounded-xl px-3 py-1.5 text-xs font-black outline-none transition-all">
+                <option value="INHERIT" class="bg-surface text-textPrimary">Inherit (Default)</option>
+                <option value="ALLOW" class="bg-surface text-textPrimary">Explicit ALLOW</option>
+                <option value="DENY" class="bg-surface text-textPrimary">Explicit DENY</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: Effective Access Review -->
+        <div *ngIf="wizardStep === 4" class="space-y-4 animate-fade-in">
+          <p class="text-sm font-semibold text-textSecondary">Review the calculated real-time permissions for this user before saving.</p>
+          
+          <div *ngIf="isSuperAdminPreview" class="p-8 text-center bg-primary/5 rounded-3xl border border-primary/20">
+            <lucide-icon [img]="icons.ShieldAlert" class="w-12 h-12 text-primary mx-auto mb-3"></lucide-icon>
+            <h4 class="text-lg font-black text-primary">Super Admin Access Granted</h4>
+            <p class="text-xs text-textSecondary font-medium mt-1">This user is assigned the Super Admin role and inherits full permissions across all system modules.</p>
+          </div>
+
+          <div *ngIf="!isSuperAdminPreview" class="space-y-6 max-h-[40vh] overflow-y-auto pr-2 custom-scroll">
+            <div *ngFor="let cat of getCategoryPermissions()" class="space-y-2">
+              <h4 class="text-[10px] font-black text-textSecondary uppercase tracking-widest border-b border-border pb-1">{{ cat.moduleName }}</h4>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div *ngFor="let p of cat.permissions" class="flex justify-between items-center p-2.5 bg-background border border-border/60 rounded-xl text-xs">
+                  <span class="font-bold text-textPrimary">{{ p.displayName }}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[9px] text-textSecondary font-medium italic">via {{ p.source }}</span>
+                    <lucide-icon *ngIf="p.allowed" [img]="icons.Check" class="w-4 h-4 text-emerald-400"></lucide-icon>
+                    <lucide-icon *ngIf="!p.allowed" [img]="icons.X" class="w-4 h-4 text-red-400"></lucide-icon>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 5: Save & Commit Confirmation -->
+        <div *ngIf="wizardStep === 5" class="space-y-6 animate-fade-in text-center py-6">
+          <lucide-icon [img]="icons.CheckCircle" class="w-16 h-16 text-emerald-400 mx-auto mb-3 animate-bounce"></lucide-icon>
+          <div class="space-y-2">
+            <h4 class="text-2xl font-black text-textPrimary">Configuration Complete</h4>
+            <p class="text-sm text-textSecondary font-medium max-w-md mx-auto">
+              Ready to save permissions and user configuration for <strong>{{ formUser.name || formUser.username }}</strong>. 
+              Existing active sessions will refresh.
+            </p>
+          </div>
+          <div class="p-5 border border-border bg-background rounded-3xl max-w-sm mx-auto text-left space-y-2">
+            <div class="text-xs text-textSecondary">
+              <span class="font-black uppercase tracking-wider">Username:</span> &#64;{{ formUser.username }}
+            </div>
+            <div class="text-xs text-textSecondary">
+              <span class="font-black uppercase tracking-wider">Status:</span> {{ formUser.status }}
+            </div>
+            <div class="text-xs text-textSecondary">
+              <span class="font-black uppercase tracking-wider">Roles:</span> {{ formUser.roles.length }} assigned
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Wizard Actions Footer -->
+      <div class="px-6 py-4 border-t border-border flex justify-between items-center bg-background/50">
+        <button (click)="prevStep()" [disabled]="wizardStep === 1" 
+                class="flex items-center gap-1.5 px-4 py-2.5 border border-border text-xs font-black uppercase tracking-wider rounded-xl hover:bg-primary/5 disabled:opacity-40 disabled:pointer-events-none transition-all">
+          <lucide-icon [img]="icons.ChevronLeft" class="w-4 h-4"></lucide-icon>
+          Back
+        </button>
+
+        <button *ngIf="wizardStep < 5" (click)="nextStep()" 
+                class="flex items-center gap-1.5 px-5 py-3.5 bg-primary text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-premium hover-scale transition-all">
+          Next Step
+          <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
+        </button>
+
+        <button *ngIf="wizardStep === 5" (click)="saveUser()" 
+                class="flex items-center gap-1.5 px-6 py-3.5 bg-primary text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-premium hover-scale transition-all">
+          Commit & Save Account
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PASSWORD RESET MODAL -->
+  <div *ngIf="showPasswordResetModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="closePasswordReset()"></div>
+    <div class="relative bg-surface border border-border w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-scale-in p-6 space-y-6">
+      <div>
+        <h3 class="text-xl font-black text-textPrimary tracking-tight">Reset Password</h3>
+        <p class="text-xs text-textSecondary font-semibold">Change credentials for user: &#64;{{ resetUserUsername }}</p>
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Password</label>
+        <input type="password" [(ngModel)]="newPassword" placeholder="Minimum 6 characters" 
+               class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+      </div>
+
+      <div class="flex gap-4">
+        <button (click)="closePasswordReset()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
+        <button (click)="confirmPasswordReset()" [disabled]="newPassword.length < 6"
+                class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
+          Reset Password
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SESSIONS MANAGEMENT MODAL -->
+  <div *ngIf="showSessionsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="closeSessions()"></div>
+    <div class="relative bg-surface border border-border w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[80vh] animate-scale-in">
+      <div class="px-6 py-5 border-b border-border flex justify-between items-center bg-background/50">
+        <div>
+          <h3 class="text-xl font-black text-textPrimary tracking-tight">Active Logged-In Sessions</h3>
+          <p class="text-xs text-textSecondary font-semibold">Manage active sessions on all devices for user &#64;{{ selectedUserForSessions?.username }}</p>
+        </div>
+        <button (click)="closeSessions()" class="p-2 text-textSecondary hover:bg-primary/10 rounded-xl transition-all">
+          <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-4 custom-scroll">
+        <div *ngFor="let ses of userSessions" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-background border border-border rounded-2xl gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <lucide-icon [img]="icons.Lock" class="w-5 h-5"></lucide-icon>
+            </div>
+            <div>
+              <div class="text-xs font-black text-textPrimary uppercase tracking-wider">{{ ses.operatingSystem }} · {{ ses.browser }} ({{ ses.device }})</div>
+              <div class="text-[10px] text-textSecondary font-semibold mt-1">IP: {{ ses.ipAddress }} · Last Active: {{ ses.lastActiveTime | date:'medium' }}</div>
+              <div class="text-[10px] text-textSecondary font-semibold mt-0.5">Login Time: {{ ses.loginTime | date:'medium' }}</div>
+            </div>
+          </div>
+          
+          <div class="flex items-center justify-between sm:justify-end gap-3 border-t border-border/40 sm:border-0 pt-3 sm:pt-0">
+            <span class="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider rounded-lg border"
+                  [ngClass]="ses.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-400 border-slate-500/20'">
+              {{ ses.status }}
+            </span>
+            <button *appCan="'user.revoke_sessions'" [disabled]="ses.status !== 'ACTIVE'" (click)="revokeSession(ses.sid)" 
+                    class="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all disabled:opacity-40 disabled:pointer-events-none hover-scale">
+              Revoke Session
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="!userSessions.length" class="p-8 text-center text-textSecondary">
+          <lucide-icon [img]="icons.Lock" class="w-10 h-10 text-border mx-auto mb-2"></lucide-icon>
+          <p class="text-xs font-semibold">No active sessions found for this user.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EFFECTIVE PERMISSIONS MODAL -->
+  <div *ngIf="showEffectivePreviewModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="closeEffectivePreview()"></div>
+    <div class="relative bg-surface border border-border w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[80vh] animate-scale-in">
+      <div class="px-6 py-5 border-b border-border flex justify-between items-center bg-background/50">
+        <div>
+          <h3 class="text-xl font-black text-textPrimary tracking-tight">User Effective Security Policy</h3>
+          <p class="text-xs text-textSecondary font-semibold">Calculated runtime permissions for account &#64;{{ previewUser?.username }}</p>
+        </div>
+        <button (click)="closeEffectivePreview()" class="p-2 text-textSecondary hover:bg-primary/10 rounded-xl transition-all">
+          <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Filters Bar -->
+      <div class="px-6 py-4 bg-background border-b border-border flex flex-col sm:flex-row gap-4 items-center justify-between">
+        <div class="flex gap-2 w-full sm:w-auto">
+          <button (click)="permFilter = 'all'" [class.bg-primary]="permFilter === 'all'" [class.text-white]="permFilter === 'all'" 
+                  class="px-3 py-1.5 rounded-lg border border-border text-[10px] font-black uppercase tracking-wider hover:bg-primary/10 hover:text-primary transition-all">All</button>
+          <button (click)="permFilter = 'allowed'" [class.bg-primary]="permFilter === 'allowed'" [class.text-white]="permFilter === 'allowed'" 
+                  class="px-3 py-1.5 rounded-lg border border-border text-[10px] font-black uppercase tracking-wider hover:bg-primary/10 hover:text-primary transition-all">Allowed</button>
+          <button (click)="permFilter = 'denied'" [class.bg-primary]="permFilter === 'denied'" [class.text-white]="permFilter === 'denied'" 
+                  class="px-3 py-1.5 rounded-lg border border-border text-[10px] font-black uppercase tracking-wider hover:bg-primary/10 hover:text-primary transition-all">Denied</button>
+          <button (click)="permFilter = 'override'" [class.bg-primary]="permFilter === 'override'" [class.text-white]="permFilter === 'override'" 
+                  class="px-3 py-1.5 rounded-lg border border-border text-[10px] font-black uppercase tracking-wider hover:bg-primary/10 hover:text-primary transition-all">Overrides</button>
+        </div>
+        <div class="relative w-full sm:w-auto">
+          <lucide-icon [img]="icons.Search" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-textSecondary"></lucide-icon>
+          <input type="text" [(ngModel)]="permSearch" placeholder="Search keys..." 
+                 class="bg-background border border-border rounded-xl pl-9 pr-4 py-2 text-xs font-bold outline-none focus:border-primary transition-all w-full sm:w-[200px]">
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 custom-scroll">
+        <div *ngIf="isSuperAdminPreview" class="p-8 text-center bg-primary/5 rounded-3xl border border-primary/20 mb-6">
+          <lucide-icon [img]="icons.ShieldAlert" class="w-12 h-12 text-primary mx-auto mb-3"></lucide-icon>
+          <h4 class="text-lg font-black text-primary">Super Admin Runtime Policy</h4>
+          <p class="text-xs text-textSecondary font-medium mt-1">This user is assigned the Super Admin role and has root-level access bypassing authorization checks.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div *ngFor="let p of getFilteredEffectivePermissions()" class="p-4 bg-background border border-border rounded-2xl flex justify-between items-center gap-3">
+            <div>
+              <div class="text-xs font-black text-textPrimary leading-tight">{{ p.displayName }}</div>
+              <div class="text-[9px] text-textSecondary font-semibold mt-1 uppercase tracking-wider">{{ p.module }} · {{ p.key }}</div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="text-right">
+                <span class="px-2 py-0.5 text-[8px] font-black uppercase tracking-wider rounded bg-primary/10 text-primary border border-primary/25">
+                  via {{ p.source }}
+                </span>
+                <div *ngIf="p.overrideVal !== 'INHERIT'" class="text-[8px] text-amber-500 font-black uppercase tracking-widest mt-1">Custom Override</div>
+              </div>
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border"
+                   [ngClass]="p.allowed ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'">
+                <lucide-icon [img]="p.allowed ? icons.Check : icons.X" class="w-4 h-4"></lucide-icon>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

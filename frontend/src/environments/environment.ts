@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiUrl: 'https://wigroerp.onrender.com/api'
+  apiUrl: 'http://localhost:4000/api'
 };

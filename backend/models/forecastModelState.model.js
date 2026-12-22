@@ -20,6 +20,10 @@ const forecastModelStateSchema = new Schema({
   eligibleProductsCount: { type: Number, default: 0 },
   trainingStartDate: { type: Date, default: null },
   trainingEndDate: { type: Date, default: null },
+  datasetVersion: { type: String, default: '' },
+  bestGlobalModel: { type: String, default: '' },
+  globalMae: { type: Number, default: null },
+  previousModelKept: { type: Boolean, default: false },
   trainedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   trainedAt: { type: Date, default: Date.now }
 }, { timestamps: true });

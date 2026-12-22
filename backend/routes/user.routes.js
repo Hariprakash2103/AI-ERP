@@ -8,6 +8,7 @@ const authorizePermission = require('../middleware/rbac.middleware');
 const { resolvePermissions } = require('../utils/permissionResolver');
 const sessionService = require('../services/session.service');
 const auditService = require('../services/audit.service');
+const { getClientIp } = require('../utils/clientIp');
 
 // 0. GET CURRENT USER EFFECTIVE PERMISSIONS
 router.get('/me/effective-permissions', auth, async (req, res) => {
@@ -86,7 +87,7 @@ router.post('/', auth, authorizePermission('user.create'), async (req, res) => {
       resourceName: newUser.username,
       description: `Created new user account: ${newUser.username}`,
       newValues: { username, email, name, phone, roles },
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -177,7 +178,7 @@ router.put('/:id', auth, authorizePermission('user.update'), async (req, res) =>
       oldValues,
       newValues,
       changedFields,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -215,7 +216,7 @@ router.put('/:id/reset-password', auth, authorizePermission('user.reset_password
       resourceType: 'User',
       resourceName: user.username,
       description: `Password reset successfully for user account: ${user.username}`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -242,7 +243,7 @@ router.post('/:id/force-logout', auth, authorizePermission('user.force_logout'),
       resourceType: 'User',
       resourceName: user.username,
       description: `Forced logout applied to user ${user.username}. All active sessions terminated.`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -278,7 +279,7 @@ router.post('/:id/sessions/:sid/revoke', auth, authorizePermission('user.revoke_
       module: 'SECURITY',
       targetUserId: req.params.id,
       description: `Revoked active session ${req.params.sid.substring(0, 8)}… for user id ${req.params.id}`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 

@@ -4,13 +4,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { RouterModule } from '@angular/router';
+import { CanDirective } from '../../auth/permission.directive';
 
 @Component({
   selector: 'app-supplier-list',
   standalone: true,
   templateUrl: './supplier-list.html',
   styleUrls: ['./supplier-list.css'],
-  imports: [CommonModule, FormsModule, NgxPaginationModule, RouterModule],
+  imports: [CommonModule, FormsModule, NgxPaginationModule, RouterModule, CanDirective],
 })
 export class SupplierListComponent implements OnInit {
   suppliers: any[] = [];

@@ -54,11 +54,11 @@ body {
   color: var(--color-text-primary);
 }
 
-/* ---- Root page wrapper ---- */
-.space-y-8 {
+/* ---- Root page wrapper (scoped to prevent leaking via ViewEncapsulation.None) ---- */
+.invoice-list-page.space-y-8 {
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
+  gap: var(--page-gap, 1.25rem);
 }
 
 /* ---- Page entry animation ---- */
@@ -94,26 +94,26 @@ body {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ---- Premium Card Base ---- */
-.premium-card {
+/* ---- Premium Card Base (scoped to .invoice-list-page) ---- */
+.invoice-list-page .premium-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 1.5rem;
-  padding: 1.5rem;
+  border-radius: 1.25rem;
+  padding: var(--card-pad-comfortable, 1.25rem);
   transition: box-shadow 0.25s, transform 0.2s;
   position: relative;
   overflow: hidden;
   color: var(--color-text-primary);
 }
-.premium-card:hover {
+.invoice-list-page .premium-card:hover {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
 }
 
-/* Glass variant */
-.glass {
-  background: rgba(255,255,255,0.03) !important;
+/* Glass variant (scoped) */
+.invoice-list-page .glass {
+  background: rgba(255,255,255,0.03);
   backdrop-filter: blur(14px);
-  border-color: rgba(255,255,255,0.07) !important;
+  border-color: rgba(255,255,255,0.07);
 }
 
 /* Hover scale */
@@ -154,19 +154,19 @@ body {
    HEADER — Summary Stats Tiles
    ============================================================ */
 
-.grid.grid-cols-2.lg\:grid-cols-4 .premium-card {
-  padding: 1.4rem 1.6rem;
+.invoice-list-page .grid.grid-cols-2.lg\:grid-cols-4 .premium-card {
+  padding: 1.15rem 1.35rem;
 }
 
-.grid.grid-cols-2.lg\:grid-cols-4 .premium-card p:first-of-type {
+.invoice-list-page .grid.grid-cols-2.lg\:grid-cols-4 .premium-card p:first-of-type {
   font-size: 0.65rem;
   letter-spacing: 0.12em;
   color: var(--color-text-secondary);
 }
 
-.grid.grid-cols-2.lg\:grid-cols-4 .premium-card p:last-of-type {
-  font-size: 2rem;
-  line-height: 1.1;
+.invoice-list-page .grid.grid-cols-2.lg\:grid-cols-4 .premium-card p:last-of-type {
+  font-size: 1.75rem;
+  line-height: 1.15;
   color: var(--color-text-primary);
 }
 
@@ -222,24 +222,13 @@ body {
    horizontal scrolling AND the sticky header both work at once.
    ============================================================ */
 
-.hidden.md\:block .premium-card {
-  padding: 0 !important;
-  border-radius: 1.5rem;
-  /* FIXED: the base `.premium-card` rule sets `overflow: hidden`
-     (for its hover-glow effect on the stat tiles). That value does
-     NOT reset itself just because this more-specific selector exists
-     — CSS only changes a property when a rule explicitly sets it.
-     Left un-overridden, this card silently inherited overflow:hidden,
-     which combined with `position: sticky` on `thead th` below is a
-     known Chromium/WebKit trigger for stale paint: content is
-     computed and present in the DOM but isn't repainted until some
-     unrelated reflow (a click, resize, or scroll) forces it — i.e.
-     exactly "data is there but only appears after I click something."
-     Explicitly resetting it here is the actual fix. */
+.invoice-list-page .hidden.md\:block .premium-card {
+  padding: 0;
+  border-radius: 1.25rem;
   overflow: visible;
 }
 
-.hidden.md\:block .premium-card .table-scroll-region {
+.invoice-list-page .hidden.md\:block .premium-card .table-scroll-region {
   overflow-x: auto;
   overflow-y: visible;
   border-radius: 1.5rem;
@@ -270,50 +259,40 @@ body {
 /* Table header
    Scoped under .invoice-list-page — bare `thead`/`th` selectors
    would otherwise leak into any other table sharing this bundle. */
-.invoice-list-page thead tr {
+.invoice-list-page .table-scroll-region > table > thead > tr {
   border-bottom: 2px solid var(--color-border);
 }
 
-.invoice-list-page thead th {
-  font-size: 0.65rem !important;
+.invoice-list-page .table-scroll-region > table > thead > tr > th {
+  font-size: 0.65rem;
   letter-spacing: 0.12em;
   font-weight: 800;
   color: var(--color-text-secondary);
-  padding: 1.1rem 2rem !important;
+  padding: 0.85rem 1.25rem;
   background: rgba(129, 140, 248, 0.03);
   position: sticky;
   top: 0;
   z-index: 1;
-  /* Do NOT put transform/will-change here — promoting a <th>
-     (display: table-cell) into its own layer breaks table layout
-     in Chromium/WebKit. The paint fix lives on .table-scroll-region
-     instead (see above). */
 }
 
 /* Table rows */
-.invoice-list-page tbody tr {
+.invoice-list-page .table-scroll-region > table > tbody > tr {
   border-bottom: 1px solid var(--color-border);
   transition: background 0.15s;
   color: var(--color-text-primary);
-  /* Do NOT put transform here — promoting a <tr> (display: table-row)
-     into its own compositing layer is a known Chromium/WebKit bug:
-     rows stop stacking normally and instead paint on top of one
-     another at the first row's position (only the first row visible,
-     all others hidden underneath it). This was the root cause of the
-     "only one row shows" bug. Layer promotion now happens only on
-     .table-scroll-region, a plain block-level element, which is safe. */
 }
-.invoice-list-page tbody tr:last-child {
+.invoice-list-page .table-scroll-region > table > tbody > tr:last-child {
   border-bottom: none;
 }
-.invoice-list-page tbody tr:hover {
-  background: rgba(129, 140, 248, 0.04) !important;
+.invoice-list-page .table-scroll-region > table > tbody > tr:hover {
+  background: rgba(129, 140, 248, 0.04);
 }
 
-.invoice-list-page tbody td {
-  padding: 1.25rem 2rem !important;
-  font-size: 0.875rem !important;
+.invoice-list-page .table-scroll-region > table > tbody > tr > td {
+  padding: var(--cell-pad-normal, 0.85rem 1.25rem);
+  font-size: 0.875rem;
   color: var(--color-text-primary);
+  vertical-align: middle;
 }
 
 /* Invoice number — larger, monospace feel */
@@ -369,25 +348,56 @@ body {
   border-color: rgba(129, 140, 248, 0.4);
 }
 
-/* Expanded product row */
-.invoice-list-page tbody tr.bg-primary\/5 td {
-  background: rgba(129, 140, 248, 0.03);
+/* Expanded product row — theme-safe, predictable fixed-layout inner table */
+.invoice-list-page .table-scroll-region > table > tbody > tr.expanded-items-row > td.expanded-items-cell {
+  background: rgba(129, 140, 248, 0.04);
+  padding: 1rem 1.25rem !important;
 }
 
-/* Inner expanded table */
-.invoice-list-page .premium-card.glass table {
-  font-size: 0.82rem !important;
+.invoice-list-page .expanded-items-card {
+  background: var(--color-surface);
   color: var(--color-text-primary);
 }
-.invoice-list-page .premium-card.glass thead th {
-  padding: 0.65rem 0 !important;
-  font-size: 0.65rem !important;
-  background: transparent !important;
-  color: var(--color-text-secondary);
+
+.invoice-list-page .expanded-items-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  color: var(--color-text-primary);
 }
-.invoice-list-page .premium-card.glass tbody td {
-  padding: 0.75rem 0 !important;
-  font-size: 0.82rem !important;
+
+.invoice-list-page .expanded-items-table thead th,
+.invoice-list-page .expanded-items-table tbody td {
+  padding: 0.65rem 0.75rem !important;
+  vertical-align: top;
+  box-sizing: border-box;
+}
+
+.invoice-list-page .expanded-items-table thead th {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background: transparent;
+  position: static;
+  white-space: nowrap;
+}
+
+.invoice-list-page .expanded-items-table tbody td {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.invoice-list-page .expanded-items-table tbody td.item-name-cell {
+  overflow-wrap: break-word;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.invoice-list-page .expanded-items-table tbody tr:hover {
+  background: rgba(129, 140, 248, 0.04);
 }
 
 /* ============================================================
@@ -477,10 +487,10 @@ body {
 
 /* Improve table readability at medium desktop widths */
 @media (min-width: 768px) and (max-width: 1100px) {
-  .invoice-list-page thead th,
-  .invoice-list-page tbody td {
-    padding-left: 1.25rem !important;
-    padding-right: 1.25rem !important;
+  .invoice-list-page .table-scroll-region > table > thead > tr > th,
+  .invoice-list-page .table-scroll-region > table > tbody > tr:not(.expanded-items-row) > td {
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
   }
 }
 
@@ -637,19 +647,19 @@ body {
 }
 
 /* ============================================================
-   TABLE VISUAL DENSITY
+   TABLE VISUAL DENSITY (direct-child selectors prevent leaking into expanded inner table)
    ============================================================ */
-.invoice-list-page table.density-compact tbody td {
-  padding: 0.65rem 1.5rem !important;
-  font-size: 0.825rem !important;
+.invoice-list-page .table-scroll-region > table.density-compact > tbody > tr:not(.expanded-items-row) > td {
+  padding: var(--cell-pad-compact, 0.55rem 0.875rem);
+  font-size: 0.825rem;
 }
-.invoice-list-page table.density-normal tbody td {
-  padding: 1.25rem 2rem !important;
-  font-size: 0.875rem !important;
+.invoice-list-page .table-scroll-region > table.density-normal > tbody > tr:not(.expanded-items-row) > td {
+  padding: var(--cell-pad-normal, 0.85rem 1.25rem);
+  font-size: 0.875rem;
 }
-.invoice-list-page table.density-spacious tbody td {
-  padding: 1.85rem 2.5rem !important;
-  font-size: 0.95rem !important;
+.invoice-list-page .table-scroll-region > table.density-spacious > tbody > tr:not(.expanded-items-row) > td {
+  padding: var(--cell-pad-spacious, 1.15rem 1.5rem);
+  font-size: 0.925rem;
 }
 
 /* ============================================================

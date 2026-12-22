@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { QuotationService } from '../quotations';
+import { BusinessSettingsService } from '../../services/business-settings.service';
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -27,7 +28,11 @@ export class QuotationListComponent implements OnInit {
 
   loading = false;
 
-  constructor(private qs: QuotationService, private router: Router) {}
+  constructor(
+    private qs: QuotationService,
+    private router: Router,
+    private businessSettings: BusinessSettingsService
+  ) {}
 
   ngOnInit() {
     this.load();
@@ -86,6 +91,8 @@ export class QuotationListComponent implements OnInit {
 
   // === Pro Corporate PDF (A4) ===
   async download(q: any) {
+    const biz = this.businessSettings.settings();
+    const logoDataUrl = await this.businessSettings.loadLogoAsDataUrl();
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -93,16 +100,35 @@ export class QuotationListComponent implements OnInit {
     doc.setFillColor(41, 128, 185); // corporate blue
     doc.rect(0, 0, pageWidth, 26, 'F');
 
+    let textX = 8;
+    if (logoDataUrl) {
+      try {
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(6, 4, 18, 18, 1.5, 1.5, 'F');
+        doc.addImage(logoDataUrl, 'PNG', 7, 5, 16, 16);
+        textX = 28;
+      } catch (e) {
+        console.warn('Quotation logo render failed:', e);
+      }
+    }
+
     // Company name on brand bar
     doc.setTextColor(255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.text('Wigro Green Tech', 8, 15);
+    doc.text(biz.businessName, textX, 12);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text('310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141', 8, 20);
-    doc.text('Phone: 63830 26582, 94882 35216  |   Email: wigrogreentech@gmail.com', 8, 25);
+    doc.setFontSize(8.5);
+    if (biz.address) {
+      doc.text(biz.address, textX, 18);
+    }
+    const contactParts = [];
+    if (biz.phone) contactParts.push(`Phone: ${biz.phone}`);
+    if (biz.email) contactParts.push(`Email: ${biz.email}`);
+    if (contactParts.length > 0) {
+      doc.text(contactParts.join('  |  '), textX, 23);
+    }
 
     // Title + meta
     doc.setTextColor(0);

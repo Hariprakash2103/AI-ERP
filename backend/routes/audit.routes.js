@@ -4,43 +4,50 @@ const AuditLog = require('../models/auditLog.model');
 const auth = require('../middleware/auth.middleware');
 const authorizePermission = require('../middleware/rbac.middleware');
 
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // GET PAGINATED & FILTERED AUDIT LOGS
 router.get('/', auth, authorizePermission('audit.view'), async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 15;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 15));
     const { actorName, action, module: mod, severity, status, startDate, endDate } = req.query;
 
     const filter = {};
 
-    if (actorName) {
-      filter.actorName = { $regex: actorName, $options: 'i' };
+    if (typeof actorName === 'string' && actorName.trim()) {
+      filter.actorName = { $regex: escapeRegex(actorName.trim()), $options: 'i' };
     }
-    if (action) {
-      filter.action = action;
+    if (typeof action === 'string' && action.trim()) {
+      filter.action = action.trim();
     }
-    if (mod) {
-      filter.module = mod;
+    if (typeof mod === 'string' && mod.trim()) {
+      filter.module = mod.trim();
     }
-    if (severity) {
-      filter.severity = severity;
+    if (typeof severity === 'string' && severity.trim()) {
+      filter.severity = severity.trim();
     }
-    if (status) {
-      filter.status = status;
+    if (typeof status === 'string' && status.trim()) {
+      filter.status = status.trim();
     }
     
-    // Date Range filtering
+    // Date Range filtering (validate dates to avoid Invalid Date queries)
     if (startDate || endDate) {
-      filter.timestamp = {};
+      const range = {};
       if (startDate) {
-        filter.timestamp.$gte = new Date(startDate);
+        const start = new Date(startDate);
+        if (isNaN(start.getTime())) return res.status(400).json({ error: 'Invalid startDate' });
+        range.$gte = start;
       }
       if (endDate) {
-        // Set to end of the day
         const end = new Date(endDate);
+        if (isNaN(end.getTime())) return res.status(400).json({ error: 'Invalid endDate' });
         end.setHours(23, 59, 59, 999);
-        filter.timestamp.$lte = end;
+        range.$lte = end;
       }
+      filter.timestamp = range;
     }
 
     const total = await AuditLog.countDocuments(filter);

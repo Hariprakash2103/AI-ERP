@@ -1,0 +1,162 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface border border-border rounded-2xl p-5 shadow-soft">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center">
+        <lucide-icon [name]="icons.ShieldAlert" class="w-5 h-5"></lucide-icon>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-textPrimary">Stockout Risk, Overstock &amp; Dead Stock</h1>
+        <p class="text-xs text-textSecondary">Proactive shortage prediction, excess stock valuation, and dormant inventory analysis</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button (click)="activeTab = 'stockout'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+        [ngClass]="activeTab === 'stockout' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
+        Stockout Risk ({{ stockoutData.summary?.highRisk || 0 }} High)
+      </button>
+      <button (click)="activeTab = 'overstock'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+        [ngClass]="activeTab === 'overstock' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
+        Overstock ({{ overstockData.summary?.overstockCount || 0 }})
+      </button>
+      <button (click)="activeTab = 'deadstock'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+        [ngClass]="activeTab === 'deadstock' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
+        Dead Stock ({{ deadStockData.summary?.deadStockCount || 0 }})
+      </button>
+    </div>
+  </div>
+
+  <!-- TAB 1: STOCKOUT RISK -->
+  <div *ngIf="activeTab === 'stockout'" class="space-y-4">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-surface border border-border rounded-2xl p-4"><div class="text-xs text-textSecondary">High Risk</div><div class="text-2xl font-bold text-red-500 mt-1">{{ stockoutData.summary?.highRisk || 0 }}</div></div>
+      <div class="bg-surface border border-border rounded-2xl p-4"><div class="text-xs text-textSecondary">Medium Risk</div><div class="text-2xl font-bold text-amber-500 mt-1">{{ stockoutData.summary?.mediumRisk || 0 }}</div></div>
+      <div class="bg-surface border border-border rounded-2xl p-4"><div class="text-xs text-textSecondary">Low Risk</div><div class="text-2xl font-bold text-emerald-500 mt-1">{{ stockoutData.summary?.lowRisk || 0 }}</div></div>
+      <div class="bg-surface border border-border rounded-2xl p-4"><div class="text-xs text-textSecondary">Unknown (No Demand)</div><div class="text-2xl font-bold text-textSecondary mt-1">{{ stockoutData.summary?.unknown || 0 }}</div></div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+            <tr>
+              <th class="p-3">Product</th>
+              <th class="p-3 text-right">Available Stock</th>
+              <th class="p-3 text-right">Avg Daily Demand</th>
+              <th class="p-3 text-right">Days Until Stockout</th>
+              <th class="p-3 text-right">Supplier Lead Time</th>
+              <th class="p-3">Risk Level</th>
+              <th class="p-3">Assessment Basis</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr *ngFor="let item of stockoutData.items" class="hover:bg-primary/5">
+              <td class="p-3 font-bold text-textPrimary">{{ item.itemName }}<div class="text-[10px] font-normal text-textSecondary">{{ item.category }}</div></td>
+              <td class="p-3 text-right font-semibold text-textPrimary">{{ item.availableStock }}</td>
+              <td class="p-3 text-right text-textPrimary">{{ item.averageDailyDemand | number:'1.2-2' }} / day</td>
+              <td class="p-3 text-right font-bold text-textPrimary">{{ item.daysUntilStockout !== null ? (item.daysUntilStockout + ' d') : '—' }}</td>
+              <td class="p-3 text-right text-textSecondary">{{ item.supplierLeadTimeDays !== null ? (item.supplierLeadTimeDays + ' d (' + item.leadTimeSource + ')') : 'Unconfigured' }}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  [ngClass]="{
+                    'bg-red-500/15 text-red-500': item.stockoutRisk === 'HIGH_RISK',
+                    'bg-amber-500/15 text-amber-500': item.stockoutRisk === 'MEDIUM_RISK',
+                    'bg-emerald-500/15 text-emerald-500': item.stockoutRisk === 'LOW_RISK',
+                    'bg-slate-500/15 text-slate-400': item.stockoutRisk === 'UNKNOWN'
+                  }">{{ item.stockoutRisk }}</span>
+              </td>
+              <td class="p-3 text-textSecondary">{{ item.stockoutRiskReason }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: OVERSTOCK -->
+  <div *ngIf="activeTab === 'overstock'" class="space-y-4">
+    <div class="bg-surface border border-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+      <div>
+        <strong>Overstock Threshold:</strong> Current Stock &ge; {{ overstockData.policy?.overstockMultiplier || 1.5 }}x (Forecast Demand + Safety Stock) and Excess &ge; {{ overstockData.policy?.overstockMinExcessUnits || 10 }} units
+      </div>
+      <div>
+        Total Excess Value: <strong class="text-amber-500 text-sm">₹{{ (overstockData.summary?.totalExcessValue || 0) | number:'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+            <tr>
+              <th class="p-3">Product</th>
+              <th class="p-3 text-right">Current Stock</th>
+              <th class="p-3 text-right">Forecast Demand</th>
+              <th class="p-3 text-right">Safety Stock</th>
+              <th class="p-3 text-right">Excess Qty</th>
+              <th class="p-3 text-right">Estimated Excess Value</th>
+              <th class="p-3">Reason</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr *ngFor="let item of overstockData.items" class="hover:bg-primary/5">
+              <td class="p-3 font-bold text-textPrimary">{{ item.itemName }}</td>
+              <td class="p-3 text-right font-semibold">{{ item.currentStock }}</td>
+              <td class="p-3 text-right">{{ item.forecastDemand ?? 'N/A' }}</td>
+              <td class="p-3 text-right">{{ item.safetyStock }}</td>
+              <td class="p-3 text-right font-bold text-amber-500">{{ item.excessQuantity }}</td>
+              <td class="p-3 text-right font-bold text-textPrimary">₹{{ item.estimatedExcessValue | number:'1.2-2' }}</td>
+              <td class="p-3 text-textSecondary">{{ item.overstockReason }}</td>
+            </tr>
+            <tr *ngIf="(overstockData.items?.length || 0) === 0">
+              <td colspan="7" class="p-8 text-center text-textSecondary">No products currently exceed overstock thresholds.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: DEAD STOCK -->
+  <div *ngIf="activeTab === 'deadstock'" class="space-y-4">
+    <div class="bg-surface border border-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="text-textSecondary">Inactivity Threshold (Days):</span>
+        <input type="number" min="1" [(ngModel)]="deadStockDays" class="w-20 px-2.5 py-1.5 rounded-lg bg-background border border-border text-textPrimary" />
+        <button (click)="refreshDeadStock()" class="px-3 py-1.5 rounded-lg bg-primary text-white font-semibold">Apply</button>
+      </div>
+      <div>
+        Dead Stock Value: <strong class="text-red-500 text-sm">₹{{ (deadStockData.summary?.deadStockValue || 0) | number:'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+            <tr>
+              <th class="p-3">Product</th>
+              <th class="p-3 text-right">Current Stock</th>
+              <th class="p-3">Last Sale Date</th>
+              <th class="p-3 text-right">Days Since Last Sale</th>
+              <th class="p-3 text-right">Stock Value</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr *ngFor="let item of deadStockData.items" class="hover:bg-primary/5">
+              <td class="p-3 font-bold text-textPrimary">{{ item.itemName }}<div class="text-[10px] font-normal text-textSecondary">{{ item.category }}</div></td>
+              <td class="p-3 text-right font-semibold">{{ item.currentStock }}</td>
+              <td class="p-3 text-textSecondary">{{ item.lastSaleDate ? (item.lastSaleDate | date:'mediumDate') : 'Never Sold' }}</td>
+              <td class="p-3 text-right font-bold text-red-500">{{ item.daysSinceLastSale ?? '—' }} days</td>
+              <td class="p-3 text-right font-bold text-textPrimary">₹{{ item.stockValue | number:'1.2-2' }}</td>
+            </tr>
+            <tr *ngIf="(deadStockData.items?.length || 0) === 0">
+              <td colspan="5" class="p-8 text-center text-textSecondary">No dead stock detected beyond {{ deadStockDays }} days.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

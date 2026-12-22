@@ -1,11 +1,19 @@
 const PDFDocument = require("pdfkit");
 const { renderInvoice } = require("../services/invoicePdf.service");
+const { getBusinessSettings, loadLogoBuffer } = require("../services/businessSettings.service");
 
 exports.generateInvoicePDF = async (req, res) => {
   const t0 = Date.now();
   try {
     const inv = req.body;
     console.log(`[PDF] request body received at +${Date.now() - t0}ms, products: ${(inv.products || []).length}`);
+
+    // Preserve historical business details when invoice carries a snapshot; otherwise use current settings
+    const settings =
+      inv && inv.businessSnapshot && inv.businessSnapshot.businessName
+        ? inv.businessSnapshot
+        : await getBusinessSettings();
+    const logoBuffer = await loadLogoBuffer(settings);
 
     const doc = new PDFDocument({
       size: "A4",
@@ -30,7 +38,7 @@ exports.generateInvoicePDF = async (req, res) => {
     });
 
     console.log(`[PDF] starting renderInvoice at +${Date.now() - t0}ms`);
-    renderInvoice(doc, inv);
+    renderInvoice(doc, inv, { settings, logoBuffer });
     console.log(`[PDF] renderInvoice returned at +${Date.now() - t0}ms`);
 
     doc.end();

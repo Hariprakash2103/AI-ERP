@@ -1,0 +1,210 @@
+<div class="max-w-4xl mx-auto space-y-6">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-textPrimary">Business Settings</h1>
+      <p class="text-sm text-textSecondary mt-1">
+        Manage your business identity and logo across Inventra pages, invoices, PDFs, and emails.
+      </p>
+    </div>
+  </div>
+
+  <div *ngIf="!canUpdate && !loading" class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-sm">
+    You have read-only access to Business Settings. Contact an administrator to make changes.
+  </div>
+
+  <div *ngIf="loading" class="p-10 text-center bg-surface border border-border rounded-2xl text-textSecondary">
+    Loading business settings...
+  </div>
+
+  <ng-container *ngIf="!loading">
+    <!-- Business Details Form -->
+    <form (ngSubmit)="saveSettings()" class="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5">
+      <div class="flex items-center justify-between border-b border-border pb-4">
+        <h2 class="text-lg font-semibold text-textPrimary">Business Details</h2>
+      </div>
+
+      <div *ngIf="successMsg" class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm">
+        {{ successMsg }}
+      </div>
+      <div *ngIf="errorMsg" class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm">
+        {{ errorMsg }}
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium text-textPrimary mb-1">Business Name *</label>
+          <input
+            type="text"
+            name="businessName"
+            [(ngModel)]="form.businessName"
+            [disabled]="!canUpdate || saving"
+            required
+            maxlength="120"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-textPrimary focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            placeholder="e.g., Wigro Green Tech"
+          />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium text-textPrimary mb-1">Business Address *</label>
+          <textarea
+            name="address"
+            rows="2"
+            [(ngModel)]="form.address"
+            [disabled]="!canUpdate || saving"
+            required
+            maxlength="300"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-textPrimary focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            placeholder="Full registered business address"
+          ></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-textPrimary mb-1">Phone Number *</label>
+          <input
+            type="text"
+            name="phone"
+            [(ngModel)]="form.phone"
+            [disabled]="!canUpdate || saving"
+            required
+            maxlength="60"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-textPrimary focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            placeholder="e.g., 63830 26582, 94882 35216"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-textPrimary mb-1">Email Address *</label>
+          <input
+            type="email"
+            name="email"
+            [(ngModel)]="form.email"
+            [disabled]="!canUpdate || saving"
+            required
+            class="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-textPrimary focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            placeholder="business@example.com"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-textPrimary mb-1">GSTIN</label>
+          <input
+            type="text"
+            name="gstin"
+            [(ngModel)]="form.gstin"
+            [disabled]="!canUpdate || saving"
+            maxlength="15"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-textPrimary uppercase focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            placeholder="15-character GSTIN"
+          />
+        </div>
+      </div>
+
+      <!-- Option A: Choose Existing Logo -->
+      <div class="pt-4 border-t border-border space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-semibold text-textPrimary">Business Logo</h3>
+            <p class="text-xs text-textSecondary">Choose an existing logo below or upload a new one to Cloudinary.</p>
+          </div>
+          <div class="flex items-center gap-3 p-2.5 rounded-xl bg-background border border-border">
+            <img
+              [src]="selectedLogo.url || activeLogoUrl"
+              (error)="onLogoImgError($event)"
+              alt="Selected logo preview"
+              class="h-12 w-12 object-contain rounded bg-white p-1 border border-border"
+            />
+            <div class="text-xs">
+              <p class="font-semibold text-textPrimary">Preview</p>
+              <p class="text-textSecondary">{{ selectedLogo.source === 'cloudinary' ? 'Cloudinary Logo' : 'Default Project Logo' }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" *ngIf="logos.length > 0; else noExistingLogos">
+          <button
+            type="button"
+            *ngFor="let logo of logos"
+            (click)="selectLogo(logo)"
+            [disabled]="!canUpdate"
+            class="logo-card flex flex-col items-center p-3 rounded-xl border transition-all text-left disabled:opacity-70"
+            [ngClass]="isLogoSelected(logo) ? 'border-primary ring-2 ring-primary/30 bg-primary/5' : 'border-border bg-background hover:border-primary/50'"
+          >
+            <img
+              [src]="logo.url"
+              (error)="onLogoImgError($event)"
+              [alt]="logo.name"
+              class="h-14 w-full object-contain bg-white rounded-md p-1 mb-2 border border-border/60"
+            />
+            <span class="text-xs font-medium text-textPrimary truncate w-full text-center">{{ logo.name }}</span>
+            <span class="text-[10px] text-textSecondary mt-0.5">
+              {{ logo.source === 'default' ? 'Local Default' : 'Cloudinary' }}
+            </span>
+          </button>
+        </div>
+        <ng-template #noExistingLogos>
+          <p class="text-sm text-textSecondary bg-background border border-dashed border-border rounded-xl p-4">
+            No existing logo images found. Upload a new logo below.
+          </p>
+        </ng-template>
+      </div>
+
+      <div class="flex justify-end pt-2" *ngIf="canUpdate">
+        <button
+          type="submit"
+          [disabled]="saving"
+          class="px-5 py-2.5 rounded-lg bg-primary text-white font-medium hover:opacity-90 transition disabled:opacity-60"
+        >
+          {{ saving ? 'Saving...' : 'Save Business Settings' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Option B: Upload New Logo to Cloudinary -->
+    <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-4" *ngIf="canUpdate">
+      <div class="border-b border-border pb-3">
+        <h2 class="text-base font-semibold text-textPrimary">Upload New Logo</h2>
+        <p class="text-xs text-textSecondary mt-0.5">
+          Accepted formats: PNG, JPG, JPEG, WEBP (max 2 MB). Stored securely in Cloudinary.
+        </p>
+      </div>
+
+      <div *ngIf="!cloudinaryConfigured" class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs">
+        Cloudinary is not configured on the backend yet. You can continue using the default project logo until credentials are added in Render.
+      </div>
+
+      <div *ngIf="uploadSuccessMsg" class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm">
+        {{ uploadSuccessMsg }}
+      </div>
+      <div *ngIf="uploadErrorMsg" class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm">
+        {{ uploadErrorMsg }}
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          (change)="onFileSelected($event)"
+          [disabled]="uploading || !cloudinaryConfigured"
+          class="text-sm text-textSecondary file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary/10 file:text-primary hover:file:bg-primary/20 disabled:opacity-50"
+        />
+
+        <img
+          *ngIf="selectedFilePreview"
+          [src]="selectedFilePreview"
+          alt="New logo preview"
+          class="h-14 w-14 object-contain bg-white rounded-lg p-1 border border-border"
+        />
+
+        <button
+          type="button"
+          (click)="uploadNewLogo()"
+          [disabled]="!selectedFile || uploading || !cloudinaryConfigured"
+          class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
+        >
+          {{ uploading ? 'Uploading...' : 'Upload & Set Active' }}
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</div>

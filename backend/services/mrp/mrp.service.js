@@ -134,6 +134,8 @@ function computeMrpMetrics({
   }
 
   // 4. MRP Net Requirement (Phase 17 & 18)
+  const inventoryPosition = Number((availableStock + pendingPO).toFixed(2));
+  let targetStockLevel = null;
   let netRequirement = 0;
   let recommendedQuantity = 0;
   let formulaBreakdown = '';
@@ -144,9 +146,10 @@ function computeMrpMetrics({
     formulaBreakdown = 'Insufficient historical sales data for AI/Baseline forecast. Manual planning required.';
   } else {
     const fDemand = Math.max(0, Number(forecastDemand));
-    netRequirement = Number((fDemand + safetyStock - availableStock - pendingPO).toFixed(2));
+    targetStockLevel = Number((fDemand + safetyStock).toFixed(2));
+    netRequirement = Number((targetStockLevel - inventoryPosition).toFixed(2));
     recommendedQuantity = Math.max(0, Math.ceil(netRequirement));
-    formulaBreakdown = `${fDemand} (Forecast) + ${safetyStock} (Safety) - ${availableStock} (Available) - ${pendingPO} (Pending PO) = ${netRequirement}`;
+    formulaBreakdown = `${fDemand} (Forecast) + ${safetyStock} (Safety) - ${inventoryPosition} (Inventory Position: ${availableStock} Available + ${pendingPO} Incoming PO) = ${netRequirement}`;
 
     if (recommendedQuantity > 0 && (stockoutRisk === 'HIGH_RISK' || availableStock <= safetyStock || availableStock <= 0)) {
       status = 'URGENT_REORDER';
@@ -164,6 +167,8 @@ function computeMrpMetrics({
     reservedStock: resStock,
     availableStock,
     pendingPurchase: pendingPO,
+    inventoryPosition,
+    targetStockLevel,
     safetyStock,
     safetyStockMethod,
     safetyStockInputs,
@@ -209,10 +214,11 @@ async function evaluateInventoryIntelligence({ policyOverride = null } = {}) {
     }
   }
 
-  // Pending POs (ONLY orderStatus === 'ORDERED') + latest supplier/purchase cost + total purchased qty
+  // Pending POs (ONLY orderStatus === 'ORDERED', deduplicated by supplierId+invoiceNumber)
   const pendingPoQtyMap = new Map();
   const purchasedQtyMap = new Map();
   const latestPurchaseInfoMap = new Map();
+  const seenPendingPoKeys = new Set();
 
   const sortedPurchases = [...purchases].sort(
     (a, b) => new Date(a.invoiceDate || a.createdAt) - new Date(b.invoiceDate || b.createdAt)
@@ -222,10 +228,19 @@ async function evaluateInventoryIntelligence({ policyOverride = null } = {}) {
     const oStatus = pur.orderStatus || 'RECEIVED';
     if (oStatus === 'CANCELLED') continue;
 
+    if (oStatus === 'ORDERED') {
+      const poKey = pur.invoiceNumber
+        ? `${toId(pur.supplierId) || 'NA'}::${String(pur.invoiceNumber).trim().toUpperCase()}`
+        : null;
+      if (poKey && seenPendingPoKeys.has(poKey)) continue;
+      if (poKey) seenPendingPoKeys.add(poKey);
+    }
+
     for (const item of (pur.products || [])) {
       const pid = toId(item.productId);
       if (!pid) continue;
       const qty = Number(item.qty || 0);
+      if (!Number.isFinite(qty) || qty <= 0) continue;
 
       if (oStatus === 'ORDERED') {
         pendingPoQtyMap.set(pid, (pendingPoQtyMap.get(pid) || 0) + qty);
@@ -371,7 +386,7 @@ async function evaluateInventoryIntelligence({ policyOverride = null } = {}) {
       ? Number(((wastedQty / purchasedQty) * 100).toFixed(2))
       : 0;
 
-    items.push({
+    const itemObj = {
       productId: pid,
       product,
       itemName: product.itemName,
@@ -392,6 +407,8 @@ async function evaluateInventoryIntelligence({ policyOverride = null } = {}) {
       forecastStatus: forecast?.forecastStatus || 'INSUFFICIENT_DATA',
       modelUsed: forecast?.modelName || 'None',
       dataPointCount: forecast?.dataPointCount ?? 0,
+      periodCount: forecast?.periodCount ?? 0,
+      nonZeroPeriods: forecast?.nonZeroPeriods ?? 0,
       averageHistoricalDemand: forecast?.averageHistoricalDemand ?? 0,
       statusReason: forecast?.statusReason || 'No forecast generated yet. Run Forecast Generation.',
       ...mrp,
@@ -411,14 +428,110 @@ async function evaluateInventoryIntelligence({ policyOverride = null } = {}) {
       wastageRate,
       totalSold: totalSoldMap.get(pid) || 0,
       isBelowMinQty: mrp.currentStock <= (product.minQty || 0)
-    });
+    };
+    itemObj.explanation = buildBusinessExplanation(itemObj);
+    items.push(itemObj);
   }
 
   return { policy, items };
 }
 
+/**
+ * Deterministic, evidence-based plain-English explanation built purely from verified
+ * model outputs and MRP calculations (no fabricated confidence scores or LLM guesses).
+ */
+function buildBusinessExplanation(item) {
+  const unit = item.unit || 'units';
+  const horizonLabel = `Next ${item.planningHorizonDays || 30} days`;
+  const limitations = [];
+
+  if (item.leadTimeSource === 'UNCONFIGURED') {
+    limitations.push('Supplier lead time is not configured; reorder threshold cannot be calculated reliably.');
+  } else if (item.leadTimeSource === 'CONFIGURED_DEFAULT') {
+    limitations.push(`Using fallback default lead time (${item.supplierLeadTimeDays} days) instead of an actual supplier lead time.`);
+  }
+  if (item.forecastStatus === 'INSUFFICIENT_DATA') {
+    limitations.push('Insufficient historical sales records to generate a statistical or Random Forest forecast.');
+  } else if (item.forecastStatus === 'BASELINE_FORECAST') {
+    limitations.push('Using a simple statistical baseline because Random Forest either lacks sufficient history or did not beat the baseline in backtesting.');
+  }
+  if (item.wastedQty > 0) {
+    limitations.push(`${item.wastedQty} ${unit} recorded as wasted historically (wastage entries do not auto-deduct stock — confirm usable physical stock).`);
+  }
+  limitations.push('Supplier MOQ and pack-size rounding are not configured in product/supplier records.');
+
+  let reliabilityLabel = 'Unavailable (Insufficient Data)';
+  if (item.forecastStatus === 'ML_FORECAST') {
+    reliabilityLabel = 'Data-Backed (Random Forest validated on holdout)';
+  } else if (item.forecastStatus === 'BASELINE_FORECAST') {
+    reliabilityLabel = item.nonZeroPeriods >= 4
+      ? `Moderate (Baseline: ${item.modelUsed})`
+      : `Low (Sparse History — ${item.modelUsed})`;
+  }
+
+  const predictionTarget = item.forecastDemand !== null
+    ? `Estimated sales demand of ${item.forecastDemand} ${unit} over the ${horizonLabel.toLowerCase()}.`
+    : `No automated demand prediction available yet for the ${horizonLabel.toLowerCase()}.`;
+
+  const dataBasis = item.dataPointCount > 0
+    ? `Based on ${item.dataPointCount} non-cancelled sales line(s) across ${item.periodCount} period(s) (${item.nonZeroPeriods} active, ${item.totalSold} total ${unit} sold).`
+    : 'No non-cancelled historical sales recorded yet.';
+
+  const keyFactors = [
+    `Usable stock: ${item.availableStock} ${unit}${item.reservedStock > 0 ? ` (${item.reservedStock} reserved excluded)` : ''}`,
+    `Confirmed incoming PO: ${item.pendingPurchase} ${unit}`,
+    `Inventory position (usable + incoming): ${item.inventoryPosition} ${unit}`,
+    `Safety stock buffer: ${item.safetyStock} ${unit} (${item.safetyStockMethod})`
+  ];
+  if (item.supplierLeadTimeDays !== null) {
+    keyFactors.push(`Lead time: ${item.supplierLeadTimeDays} days (${item.leadTimeSource.toLowerCase()})`);
+  }
+  if (item.daysUntilStockout !== null) {
+    keyFactors.push(`Projected days until stockout: ${item.daysUntilStockout} days`);
+  }
+
+  let headline = 'Manual review required';
+  let whyReorder = item.statusReason || 'Insufficient demand history to compute automated replenishment.';
+  let nextAction = 'Monitor stock manually until more sales history is recorded, or adjust minimum stock policy.';
+
+  if (item.status === 'URGENT_REORDER') {
+    headline = `Urgent: Reorder ${item.recommendedQuantity} ${unit}`;
+    whyReorder = `Target level (${item.targetStockLevel} ${unit}) exceeds inventory position (${item.inventoryPosition} ${unit}) and stockout risk is ${item.stockoutRisk.replace('_', ' ').toLowerCase()}.`;
+    nextAction = `Review and approve a purchase recommendation for ${item.recommendedQuantity} ${unit}${item.supplierName ? ` from ${item.supplierName}` : ''}.`;
+  } else if (item.status === 'REORDER_REQUIRED') {
+    headline = `Reorder suggested: ${item.recommendedQuantity} ${unit}`;
+    whyReorder = `Projected demand (${item.forecastDemand} ${unit}) plus safety stock (${item.safetyStock} ${unit}) is ${item.recommendedQuantity} ${unit} above current inventory position (${item.inventoryPosition} ${unit}).`;
+    nextAction = `Plan a supplier order for ${item.recommendedQuantity} ${unit} after confirming current physical stock.`;
+  } else if (item.status === 'MONITOR') {
+    headline = 'No order needed yet — monitor closely';
+    whyReorder = `Inventory position (${item.inventoryPosition} ${unit}) covers the current target (${item.targetStockLevel} ${unit}), but stock is approaching the reorder threshold.`;
+    nextAction = 'Re-check stock after upcoming sales or update supplier lead time if changed.';
+  } else if (item.status === 'SUFFICIENT_STOCK') {
+    headline = 'Stock is sufficient';
+    whyReorder = `Inventory position (${item.inventoryPosition} ${unit}) covers projected demand plus safety stock (${item.targetStockLevel} ${unit}).`;
+    nextAction = item.isOverstock
+      ? 'Avoid ordering more; review excess stock for promotion or slower replenishment.'
+      : 'No purchase action required right now.';
+  }
+
+  return {
+    headline,
+    summary: item.statusReason || whyReorder,
+    predictionTarget,
+    horizonLabel,
+    dataBasis,
+    whyReorder,
+    keyFactors,
+    nextAction,
+    reliabilityLabel,
+    limitations,
+    uncertaintyNote: 'A statistically calibrated prediction interval is not yet available for this product and horizon. Treat forecast values as planning estimates, not guaranteed sales.'
+  };
+}
+
 module.exports = {
   getPlanningPolicy,
   computeMrpMetrics,
+  buildBusinessExplanation,
   evaluateInventoryIntelligence
 };

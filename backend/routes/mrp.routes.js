@@ -6,10 +6,11 @@ const PlanningPolicy = require('../models/planningPolicy.model');
 const auditService = require('../services/audit.service');
 const { evaluateInventoryIntelligence, getPlanningPolicy } = require('../services/mrp/mrp.service');
 const { calculateAndSaveMrp } = require('../services/mrp/recommendation.service');
+const { getClientIp } = require('../utils/clientIp');
 
 function getReqMeta(req) {
   return {
-    ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress,
+    ipAddress: getClientIp(req),
     userAgent: req.headers['user-agent']
   };
 }

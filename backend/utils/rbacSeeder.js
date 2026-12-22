@@ -162,7 +162,11 @@ const SYSTEM_PERMISSIONS = [
   { key: 'purchaseRecommendation.approve', module: 'PURCHASE_RECOMMENDATION', resource: 'purchaseRecommendation', action: 'approve', displayName: 'Approve Purchase Recommendations', category: 'Workflow', description: 'Approve, modify, or reject MRP purchase recommendations' },
 
   // Sustainability Analytics
-  { key: 'sustainability.view', module: 'SUSTAINABILITY', resource: 'sustainability', action: 'view', displayName: 'View Sustainability Analytics', category: 'Read', description: 'View wastage rate, dead stock, overstock, and excess inventory value' }
+  { key: 'sustainability.view', module: 'SUSTAINABILITY', resource: 'sustainability', action: 'view', displayName: 'View Sustainability Analytics', category: 'Read', description: 'View wastage rate, dead stock, overstock, and excess inventory value' },
+
+  // Business Settings
+  { key: 'settings.view', module: 'SETTINGS', resource: 'settings', action: 'view', displayName: 'View Business Settings', category: 'Read', description: 'View global business details and logo configuration' },
+  { key: 'settings.update', module: 'SETTINGS', resource: 'settings', action: 'update', displayName: 'Update Business Settings', category: 'Security', description: 'Edit business details, select or upload business logo' }
 ];
 
 async function seed() {

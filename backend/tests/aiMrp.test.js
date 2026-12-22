@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { RandomForestRegressor } = require('../services/ai/randomForest.service');
-const { movingAverageForecast, exponentialSmoothingForecast, computeMetrics } = require('../services/ai/baseline.service');
-const { getEligibility, runChronologicalEvaluation } = require('../services/ai/forecast.service');
-const { computeMrpMetrics } = require('../services/mrp/mrp.service');
-const { enumeratePeriods } = require('../services/ai/dataExtractor.service');
+const { movingAverageForecast, exponentialSmoothingForecast, seasonalNaiveForecast, computeMetrics } = require('../services/ai/baseline.service');
+const { getEligibility, runChronologicalEvaluation, isTrainingRunning } = require('../services/ai/forecast.service');
+const { computeMrpMetrics, buildBusinessExplanation } = require('../services/mrp/mrp.service');
+const { enumeratePeriods, buildDatasetsFromRecords } = require('../services/ai/dataExtractor.service');
 
 test('RandomForestRegressor fits, predicts, computes feature importance, and round-trips via JSON', () => {
   const X = [
@@ -208,4 +208,139 @@ test('MRP Engine edge cases: excess stock, zero stock, zero demand, pending PO >
   });
   assert.equal(stat.safetyStock, Math.ceil(1.65 * (10 / Math.sqrt(7)) * Math.sqrt(7)));
   assert.ok(stat.safetyStockMethod.startsWith('STATISTICAL'));
+  assert.equal(stat.inventoryPosition, 20);
+  assert.equal(stat.targetStockLevel, 90 + stat.safetyStock);
+});
+
+test('WAPE metric and Seasonal Naive baseline handle zero-demand and short series safely', () => {
+  const m = computeMetrics([0, 10, 20], [0, 12, 18]);
+  assert.equal(m.wape, Number((((0 + 2 + 2) / 30) * 100).toFixed(2)));
+
+  const zeroTotal = computeMetrics([0, 0, 0], [0, 1, 0]);
+  assert.equal(zeroTotal.wape, null);
+  assert.ok(zeroTotal.mae > 0);
+
+  assert.equal(seasonalNaiveForecast([5, 6, 7], 12), null);
+  assert.equal(seasonalNaiveForecast([10, 20, 30, 40], 4), 10);
+});
+
+test('Data extractor deduplicates invoices/POs, excludes cancelled orders & incomplete trailing period, and handles new products', () => {
+  const products = [
+    { _id: 'p1', itemName: 'Hybrid Seed', category: 'Seed', rate: 100, purchasePrice: 60, qty: 20, minQty: 5 },
+    { _id: 'p2', itemName: 'Brand New SKU', category: 'Fertilizer', rate: 50, purchasePrice: 30, qty: 10, minQty: 5 }
+  ];
+  const invoices = [
+    { _id: 'i1', invoiceNo: 'INV/1', status: 'paid', date: '2026-01-05', products: [{ productId: 'p1', qty: 10, rate: 100 }] },
+    // Duplicate invoiceNo must be skipped
+    { _id: 'i2', invoiceNo: 'INV/1', status: 'paid', date: '2026-01-05', products: [{ productId: 'p1', qty: 10, rate: 100 }] },
+    // Cancelled invoice must be skipped
+    { _id: 'i3', invoiceNo: 'INV/2', status: 'cancelled', date: '2026-01-12', products: [{ productId: 'p1', qty: 99, rate: 100 }] },
+    // Week 2026-01-12 intentionally has zero sales (genuine gap)
+    { _id: 'i4', invoiceNo: 'INV/3', status: 'paid', date: '2026-01-19', products: [{ productId: 'p1', qty: 20, rate: 100 }] },
+    // Open partial trailing week (referenceEndDate = Wed 2026-01-28)
+    { _id: 'i5', invoiceNo: 'INV/4', status: 'paid', date: '2026-01-27', products: [{ productId: 'p1', qty: 2, rate: 100 }] }
+  ];
+  const purchases = [
+    { _id: 'po1', supplierId: 's1', invoiceNumber: 'PO-100', orderStatus: 'ORDERED', invoiceDate: '2026-01-20', products: [{ productId: 'p1', qty: 30, purchasePrice: 60 }] },
+    // Duplicate pending PO must not double-count
+    { _id: 'po2', supplierId: 's1', invoiceNumber: 'PO-100', orderStatus: 'ORDERED', invoiceDate: '2026-01-20', products: [{ productId: 'p1', qty: 30, purchasePrice: 60 }] },
+    // Cancelled PO must be ignored
+    { _id: 'po3', supplierId: 's1', invoiceNumber: 'PO-101', orderStatus: 'CANCELLED', invoiceDate: '2026-01-21', products: [{ productId: 'p1', qty: 50, purchasePrice: 60 }] },
+    // Received PO must not count as pending incoming
+    { _id: 'po4', supplierId: 's1', invoiceNumber: 'PO-102', orderStatus: 'RECEIVED', invoiceDate: '2026-01-10', products: [{ productId: 'p1', qty: 40, purchasePrice: 60 }] }
+  ];
+
+  const out = buildDatasetsFromRecords({
+    products,
+    invoices,
+    purchases,
+    suppliers: [{ _id: 's1', name: 'Agro Supplier', leadTimeDays: 7 }],
+    granularity: 'WEEKLY',
+    referenceEndDate: '2026-01-28T12:00:00Z',
+    excludeIncompleteTrailingPeriod: true
+  });
+
+  const ds1 = out.datasets.find(d => d.productId === 'p1');
+  const ds2 = out.datasets.find(d => d.productId === 'p2');
+
+  assert.equal(out.summary.cancelledInvoicesSkipped, 1);
+  assert.equal(out.summary.duplicateInvoicesSkipped, 1);
+  assert.equal(out.summary.duplicatePendingPosSkipped, 1);
+  assert.equal(ds1.dataQuality.incompleteTrailingPeriodSkipped, true);
+  assert.equal(ds1.pendingPurchaseQty, 30);
+  // Weeks completed before 2026-01-28: Jan 5 (10), Jan 12 (0), Jan 19 (20)
+  assert.deepEqual(ds1.series, [10, 0, 20]);
+  assert.equal(ds1.dataQuality.zeroDemandPeriods, 1);
+
+  assert.equal(ds2.dataPointCount, 0);
+  assert.equal(ds2.dataQuality.isNewProduct, true);
+  assert.equal(getEligibility(ds2).tier, 'INSUFFICIENT_DATA');
+});
+
+test('Time-series feature engineering has zero future data leakage', () => {
+  const makeInv = (idx, date, qty) => ({
+    _id: `inv_${idx}`,
+    invoiceNo: `INV/${idx}`,
+    status: 'paid',
+    date,
+    products: [{ productId: 'p1', qty, rate: 100 }]
+  });
+  const baseProducts = [{ _id: 'p1', itemName: 'Urea', category: 'Fertilizer', rate: 100, qty: 10, minQty: 2 }];
+  const dates = ['2026-01-05', '2026-01-12', '2026-01-19', '2026-01-26', '2026-02-02', '2026-02-09'];
+
+  const setA = buildDatasetsFromRecords({
+    products: baseProducts,
+    invoices: [10, 12, 14, 16, 18, 20].map((q, i) => makeInv(i, dates[i], q)),
+    granularity: 'WEEKLY'
+  }).datasets[0];
+
+  // Dramatically mutate period 5 (last target) and period 4 — features for period 3 MUST stay identical!
+  const setB = buildDatasetsFromRecords({
+    products: baseProducts,
+    invoices: [10, 12, 14, 999, 888, 777].map((q, i) => makeInv(i, dates[i], q)),
+    granularity: 'WEEKLY'
+  }).datasets[0];
+
+  const row3A = setA.trainingRows.find(r => r.periodKey === '2026-01-26');
+  const row3B = setB.trainingRows.find(r => r.periodKey === '2026-01-26');
+  assert.ok(row3A && row3B);
+  assert.deepEqual(row3A.features, row3B.features);
+});
+
+test('Evidence-based business explanation clearly flags missing lead time, wastage warning, and uncertainty disclaimer', () => {
+  const exp = buildBusinessExplanation({
+    itemName: 'Neem Seed',
+    unit: 'kg',
+    planningHorizonDays: 30,
+    forecastDemand: 100,
+    forecastStatus: 'BASELINE_FORECAST',
+    modelUsed: 'MovingAverage',
+    dataPointCount: 5,
+    periodCount: 4,
+    nonZeroPeriods: 3,
+    totalSold: 60,
+    availableStock: 20,
+    reservedStock: 5,
+    pendingPurchase: 10,
+    inventoryPosition: 30,
+    safetyStock: 15,
+    safetyStockMethod: 'MIN_QTY_POLICY_FALLBACK',
+    targetStockLevel: 115,
+    recommendedQuantity: 85,
+    supplierLeadTimeDays: null,
+    leadTimeSource: 'UNCONFIGURED',
+    daysUntilStockout: 6,
+    stockoutRisk: 'HIGH_RISK',
+    status: 'URGENT_REORDER',
+    statusReason: 'Low stock.',
+    wastedQty: 4,
+    isOverstock: false
+  });
+
+  assert.ok(exp.headline.includes('85 kg'));
+  assert.ok(exp.limitations.some(l => l.toLowerCase().includes('lead time')));
+  assert.ok(exp.limitations.some(l => l.toLowerCase().includes('wasted')));
+  assert.ok(exp.limitations.some(l => l.toLowerCase().includes('moq')));
+  assert.ok(exp.uncertaintyNote.toLowerCase().includes('interval'));
+  assert.equal(isTrainingRunning(), false);
 });

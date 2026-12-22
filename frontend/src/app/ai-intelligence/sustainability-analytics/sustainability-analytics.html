@@ -1,0 +1,92 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="bg-surface border border-border rounded-2xl p-5 shadow-soft flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+      <lucide-icon [name]="icons.Leaf" class="w-5 h-5"></lucide-icon>
+    </div>
+    <div>
+      <h1 class="text-xl font-bold text-textPrimary">Sustainability &amp; Waste Analytics</h1>
+      <p class="text-xs text-textSecondary">Reuses existing Used &amp; Wasted Inventory records alongside AI/MRP Dead Stock &amp; Overstock valuation</p>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs">{{ error }}</div>
+
+  <!-- Summary KPIs -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="bg-surface border border-border rounded-2xl p-4 shadow-soft">
+      <div class="text-xs text-textSecondary">Overall Wastage Rate</div>
+      <div class="text-2xl font-bold text-textPrimary mt-1">{{ summary.overallWastageRate ?? 0 }}%</div>
+      <div class="text-[11px] text-textSecondary mt-1">Wasted / Purchased &times; 100</div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-4 shadow-soft">
+      <div class="text-xs text-textSecondary">Wasted / Used / Purchased</div>
+      <div class="text-lg font-bold text-textPrimary mt-1">
+        {{ summary.totalWastedQty ?? 0 }} / {{ summary.totalUsedQty ?? 0 }} / {{ summary.totalPurchasedQty ?? 0 }}
+      </div>
+      <div class="text-[11px] text-textSecondary mt-1">Cumulative units</div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-4 shadow-soft">
+      <div class="text-xs text-textSecondary">Dead Stock (&ge; {{ policy.deadStockDaysThreshold || 90 }}d)</div>
+      <div class="text-2xl font-bold text-red-500 mt-1">{{ summary.deadStockCount ?? 0 }}</div>
+      <div class="text-[11px] text-textSecondary mt-1">Value: ₹{{ (summary.deadStockValue ?? 0) | number:'1.0-0' }}</div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-4 shadow-soft">
+      <div class="text-xs text-textSecondary">Slow-Moving &amp; Overstock</div>
+      <div class="text-2xl font-bold text-amber-500 mt-1">
+        {{ summary.slowMovingCount ?? 0 }} / {{ summary.overstockCount ?? 0 }}
+      </div>
+      <div class="text-[11px] text-textSecondary mt-1">Slow / Overstocked SKUs</div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-4 shadow-soft">
+      <div class="text-xs text-textSecondary">Excess Inventory Value</div>
+      <div class="text-2xl font-bold text-textPrimary mt-1">₹{{ (summary.excessInventoryValue ?? 0) | number:'1.0-0' }}</div>
+      <div class="text-[11px] text-textSecondary mt-1">Dead + Overstock capital</div>
+    </div>
+  </div>
+
+  <!-- Product Sustainability Breakdown -->
+  <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+    <div class="p-4 border-b border-border">
+      <h2 class="text-sm font-bold text-textPrimary">Product-Level Waste &amp; Stock Efficiency</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+          <tr>
+            <th class="p-3">Product</th>
+            <th class="p-3 text-right">Purchased Qty</th>
+            <th class="p-3 text-right">Used Qty</th>
+            <th class="p-3 text-right">Wasted Qty</th>
+            <th class="p-3 text-right">Wastage Rate</th>
+            <th class="p-3 text-right">Stock Value</th>
+            <th class="p-3">Sustainability Flags</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          <tr *ngFor="let item of items" class="hover:bg-primary/5">
+            <td class="p-3 font-bold text-textPrimary">{{ item.itemName }}<div class="text-[10px] font-normal text-textSecondary">{{ item.category }}</div></td>
+            <td class="p-3 text-right">{{ item.purchasedQty }}</td>
+            <td class="p-3 text-right">{{ item.usedQty }}</td>
+            <td class="p-3 text-right font-semibold" [ngClass]="item.wastedQty > 0 ? 'text-red-500' : 'text-textPrimary'">{{ item.wastedQty }}</td>
+            <td class="p-3 text-right font-bold">{{ item.wastageRate }}%</td>
+            <td class="p-3 text-right">₹{{ item.stockValue | number:'1.2-2' }}</td>
+            <td class="p-3">
+              <div class="flex flex-wrap gap-1">
+                <span *ngIf="item.isDeadStock" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-500">Dead Stock</span>
+                <span *ngIf="item.isSlowMoving" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500">Slow-Moving</span>
+                <span *ngIf="item.isOverstock" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-400">Overstock (+{{ item.excessQuantity }})</span>
+                <span *ngIf="!item.isDeadStock && !item.isSlowMoving && !item.isOverstock && item.wastedQty === 0"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500">Healthy</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

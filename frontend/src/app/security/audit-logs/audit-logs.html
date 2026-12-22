@@ -1,0 +1,256 @@
+<div class="audit-root p-6 space-y-6">
+  <!-- Page Header -->
+  <div class="flex justify-between items-center">
+    <div>
+      <h1 class="text-3xl font-black text-textPrimary tracking-tight">System Audit Trails</h1>
+      <p class="text-sm text-textSecondary font-medium">Verify user actions, changes log files, dynamic policy updates, and security logs.</p>
+    </div>
+    <div class="flex items-center gap-2 px-4 py-2 border border-border bg-surface rounded-2xl shadow-premium">
+      <span class="relative flex h-3 w-3">
+        <span *ngIf="isLiveConnected" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3" [ngClass]="isLiveConnected ? 'bg-emerald-500' : 'bg-red-500'"></span>
+      </span>
+      <span class="text-[10px] font-black uppercase tracking-widest text-textSecondary">
+        {{ isLiveConnected ? 'Live Connection Active' : 'Disconnected' }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Real-Time Activity Feed Ticker -->
+  <div class="bg-surface border border-border rounded-3xl p-5 shadow-premium space-y-4">
+    <div class="flex justify-between items-center border-b border-border pb-3">
+      <h3 class="text-sm font-black text-textPrimary uppercase tracking-wider flex items-center gap-2">
+        <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4 text-primary" [class.animate-spin]="isLiveConnected"></lucide-icon>
+        Real-Time Operations Feed
+      </h3>
+      <span class="text-[9px] font-black uppercase tracking-wider text-textSecondary">Pre-populates on user activity</span>
+    </div>
+
+    <!-- Live activities horizontal layout -->
+    <div class="flex gap-4 overflow-x-auto py-2 px-1 custom-scroll select-none">
+      <div *ngFor="let item of liveFeed" class="min-w-[280px] max-w-[320px] bg-background border border-border rounded-2xl p-4 shadow-sm space-y-2 shrink-0 animate-scale-in relative">
+        <div class="flex justify-between items-start">
+          <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded border" [ngClass]="getSeverityClass(item.severity)">
+            {{ item.severity }}
+          </span>
+          <span class="text-[9px] text-textSecondary font-semibold">{{ item.timestamp | date:'mediumTime' }}</span>
+        </div>
+        <p class="text-xs font-bold text-textPrimary leading-snug line-clamp-2">{{ item.description }}</p>
+        <div class="text-[9px] text-textSecondary font-semibold flex justify-between items-center pt-1 border-t border-border/40">
+          <span>&#64;{{ item.actorName }}</span>
+          <span>IP: {{ item.ipAddress }}</span>
+        </div>
+      </div>
+
+      <div *ngIf="!liveFeed.length" class="py-8 text-center text-textSecondary w-full flex flex-col justify-center items-center">
+        <p class="text-xs font-semibold">Idle. Perform any action in the system (e.g. view products, modify invoice) to trigger live events.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historical Filters Card -->
+  <div class="bg-surface border border-border rounded-3xl p-6 shadow-premium space-y-4">
+    <div class="flex items-center gap-2 border-b border-border pb-3">
+      <lucide-icon [img]="icons.Filter" class="w-4 h-4 text-textSecondary"></lucide-icon>
+      <h3 class="text-sm font-black text-textPrimary uppercase tracking-wider">Search & Search Archival Logs</h3>
+    </div>
+    
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="space-y-1">
+        <label class="text-[9px] font-black text-textSecondary uppercase tracking-wider">Actor Name</label>
+        <input type="text" [(ngModel)]="filters.actorName" (ngModelChange)="applyFilters()" placeholder="Username..." 
+               class="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-primary transition-all">
+      </div>
+      <div class="space-y-1">
+        <label class="text-[9px] font-black text-textSecondary uppercase tracking-wider">Severity</label>
+        <select [(ngModel)]="filters.severity" (ngModelChange)="applyFilters()" 
+                class="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-primary transition-all">
+          <option value="">All Severities</option>
+          <option value="INFO">Info</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="HIGH">High</option>
+          <option value="CRITICAL">Critical</option>
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="text-[9px] font-black text-textSecondary uppercase tracking-wider">System Action Status</label>
+        <select [(ngModel)]="filters.status" (ngModelChange)="applyFilters()" 
+                class="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-primary transition-all">
+          <option value="">All Statuses</option>
+          <option value="SUCCESS">Success</option>
+          <option value="FAILED">Failed</option>
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="text-[9px] font-black text-textSecondary uppercase tracking-wider">Module Group</label>
+        <select [(ngModel)]="filters.module" (ngModelChange)="applyFilters()" 
+                class="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-primary transition-all">
+          <option value="">All Modules</option>
+          <option value="PRODUCTS">Products</option>
+          <option value="PURCHASES">Purchases</option>
+          <option value="INVOICES">Invoices</option>
+          <option value="SUPPLIERS">Suppliers</option>
+          <option value="CHALLANS">Challans</option>
+          <option value="QUOTATIONS">Quotations</option>
+          <option value="REPORTS">Reports</option>
+          <option value="USERS">Users</option>
+          <option value="ROLES">Roles</option>
+          <option value="SECURITY">Security Panel</option>
+          <option value="WORKFLOW">Workflows</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+      <div class="space-y-1">
+        <label class="text-[9px] font-black text-textSecondary uppercase tracking-wider">Start Date</label>
+        <input type="date" [(ngModel)]="filters.startDate" (ngModelChange)="applyFilters()" 
+               class="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-primary transition-all">
+      </div>
+      <div class="space-y-1">
+        <label class="text-[9px] font-black text-textSecondary uppercase tracking-wider">End Date</label>
+        <input type="date" [(ngModel)]="filters.endDate" (ngModelChange)="applyFilters()" 
+               class="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-primary transition-all">
+      </div>
+      <div class="md:col-span-2 flex justify-end gap-3">
+        <button (click)="clearFilters()" class="px-5 py-2.5 border border-border text-xs font-black uppercase rounded-xl hover:bg-primary/5 transition-all">Clear Filters</button>
+        <button (click)="fetchLogs()" class="px-6 py-2.5 bg-primary text-white text-xs font-black uppercase rounded-xl shadow-premium hover-scale transition-all">Refresh logs</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Archive Results Grid Table -->
+  <div class="bg-surface border border-border rounded-3xl overflow-hidden shadow-premium" [class.loading-shimmer]="loading">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border bg-background/50">
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Timestamp</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Actor</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Activity details</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest">Status / Severity</th>
+            <th class="px-6 py-4.5 text-[10px] font-black text-textSecondary uppercase tracking-widest text-right">Inspection</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          <tr *ngFor="let log of logs" class="hover:bg-primary/5 transition-colors text-xs">
+            <td class="px-6 py-4.5 font-semibold text-textSecondary whitespace-nowrap">
+              {{ log.timestamp | date:'medium' }}
+            </td>
+            <td class="px-6 py-4.5 whitespace-nowrap">
+              <div class="font-black text-textPrimary">&#64;{{ log.actorName }}</div>
+              <div class="text-[9px] text-textSecondary font-bold mt-0.5">IP: {{ log.ipAddress }}</div>
+            </td>
+            <td class="px-6 py-4.5">
+              <p class="font-bold text-textPrimary leading-relaxed">{{ log.description }}</p>
+              <span class="text-[9px] text-textSecondary font-black uppercase tracking-wider bg-background px-2 py-0.5 border border-border rounded mt-1.5 inline-block">
+                {{ log.module }} · {{ log.action }}
+              </span>
+            </td>
+            <td class="px-6 py-4.5 whitespace-nowrap space-y-1.5">
+              <div>
+                <span class="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider rounded border" [ngClass]="getStatusClass(log.status)">
+                  {{ log.status }}
+                </span>
+              </div>
+              <div>
+                <span class="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider rounded border" [ngClass]="getSeverityClass(log.severity)">
+                  {{ log.severity }}
+                </span>
+              </div>
+            </td>
+            <td class="px-6 py-4.5 text-right whitespace-nowrap">
+              <button (click)="openInspector(log)" class="p-2 bg-primary/10 hover:bg-primary text-primary hover:text-white rounded-xl transition-all hover-scale" title="Inspect Diff">
+                <lucide-icon [img]="icons.Eye" class="w-4 h-4"></lucide-icon>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="!logs.length && !loading">
+            <td colspan="5" class="py-12 text-center text-textSecondary">
+              <lucide-icon [img]="icons.History" class="w-12 h-12 mx-auto text-border mb-3"></lucide-icon>
+              <p class="font-bold text-sm">No historical log archives registered.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination Footer -->
+    <div class="px-6 py-4 border-t border-border bg-background/50 flex justify-between items-center select-none text-xs font-bold text-textSecondary">
+      <span>Showing {{ logs.length }} logs out of {{ total }} total</span>
+      
+      <div class="flex items-center gap-2">
+        <button [disabled]="page === 1" (click)="prevPage()" 
+                class="p-2 border border-border rounded-xl hover:bg-primary/5 transition-all disabled:opacity-40">
+          <lucide-icon [img]="icons.ChevronLeft" class="w-4 h-4"></lucide-icon>
+        </button>
+        <span class="px-3 py-1 bg-primary/10 text-primary rounded-lg text-xs font-black">Page {{ page }}</span>
+        <button [disabled]="page * limit >= total" (click)="nextPage()" 
+                class="p-2 border border-border rounded-xl hover:bg-primary/5 transition-all disabled:opacity-40">
+          <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VALUE DIFFERENCES INSPECTOR MODAL -->
+  <div *ngIf="showInspectorModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="closeInspector()"></div>
+    
+    <div class="relative bg-surface border border-border w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[80vh] animate-scale-in">
+      <div class="px-6 py-5 border-b border-border flex justify-between items-center bg-background/50">
+        <div>
+          <h3 class="text-xl font-black text-textPrimary tracking-tight">Audit Difference Inspector</h3>
+          <p class="text-xs text-textSecondary font-semibold">Compare modified database records field side-by-side.</p>
+        </div>
+        <button (click)="closeInspector()" class="p-2 text-textSecondary hover:bg-primary/10 rounded-xl transition-all">
+          <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-6 custom-scroll">
+        <!-- Log Summary Header -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-background border border-border rounded-2xl text-xs">
+          <div>
+            <span class="text-textSecondary font-bold">Action ID:</span>
+            <span class="font-black text-textPrimary block mt-0.5">{{ selectedLog?._id }}</span>
+          </div>
+          <div>
+            <span class="text-textSecondary font-bold">Operation Target:</span>
+            <span class="font-black text-textPrimary block mt-0.5">{{ selectedLog?.resourceType }} : {{ selectedLog?.resourceName }} ({{ selectedLog?.resourceId }})</span>
+          </div>
+        </div>
+
+        <!-- side-by-side difference view -->
+        <div class="space-y-4">
+          <h4 class="text-sm font-black text-textPrimary tracking-tight flex items-center gap-2">
+            <lucide-icon [img]="icons.ShieldCheck" class="w-4 h-4 text-emerald-400"></lucide-icon>
+            Monitored Field Changes
+          </h4>
+
+          <div *ngFor="let key of getChangedKeys(selectedLog)" class="border border-border rounded-2xl overflow-hidden">
+            <!-- Field Key Title -->
+            <div class="px-4 py-2.5 bg-background border-b border-border text-xs font-black text-primary uppercase tracking-widest">
+              Field: {{ key }}
+            </div>
+            <!-- Old vs New grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 text-xs">
+              <div class="p-4 bg-red-500/5 border-r border-border/40">
+                <span class="text-[9px] font-black uppercase text-red-400 tracking-wider">Before Change</span>
+                <pre class="mt-2 font-mono whitespace-pre-wrap break-all text-red-500 font-bold bg-red-500/10 p-2 rounded-lg leading-relaxed">{{ formatValue(selectedLog?.oldValues?.[key]) }}</pre>
+              </div>
+              <div class="p-4 bg-emerald-500/5">
+                <span class="text-[9px] font-black uppercase text-emerald-400 tracking-wider">After Change</span>
+                <pre class="mt-2 font-mono whitespace-pre-wrap break-all text-emerald-400 font-bold bg-emerald-500/10 p-2 rounded-lg leading-relaxed">{{ formatValue(selectedLog?.newValues?.[key]) }}</pre>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="!getChangedKeys(selectedLog).length" class="p-6 text-center text-textSecondary text-xs border border-border rounded-2xl bg-background">
+            No fields got updated (this operation represents a creation, deletion, or read log).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

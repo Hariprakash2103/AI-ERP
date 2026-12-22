@@ -3,10 +3,7 @@
   <div class="page-header">
     <h1 class="page-title">Purchase List</h1>
     <div class="page-controls">
-
-
-
-      <button (click)="addPurchase()" class="btn primary">
+      <button *appCan="'purchase.create'" (click)="addPurchase()" class="btn primary">
         <span class="material-icons"></span> Add Purchase
       </button>
     </div>
@@ -23,7 +20,7 @@
 
     <input
       type="text"
-      placeholder="🔍 Search supplier or product"
+      placeholder="🔍 Search supplier, invoice # or product"
       [(ngModel)]="searchText"
       (input)="applyFilters()" />
 
@@ -36,32 +33,28 @@
           {{ option.label }}
         </option>
       </select>
-
-      <div *ngIf="selectedRange==='custom'" class="custom-range">
-        <input type="date" [(ngModel)]="customStart" (change)="applyFilters()">
-        <span>to</span>
-        <input type="date" [(ngModel)]="customEnd" (change)="applyFilters()">
-      </div>
     </div>
 
-    <select [(ngModel)]="sortBy" (change)="applyFilters()">
-      <option value="">Sort By</option>
-      <option value="dateAsc">Purchase Date ↑</option>
-      <option value="dateDesc">Purchase Date ↓</option>
-      <option value="valueAsc">Total Value ↑</option>
-      <option value="valueDesc">Total Value ↓</option>
+    <!-- CUSTOM DATE RANGE -->
+    <div class="custom-dates" *ngIf="selectedRange === 'custom'">
+      <input type="date" [(ngModel)]="customStart" (change)="applyFilters()">
+      <span>to</span>
+      <input type="date" [(ngModel)]="customEnd" (change)="applyFilters()">
+    </div>
+
+    <!-- SORT -->
+    <select [(ngModel)]="sortBy" (change)="applyFilters()" class="sort-select">
+      <option value="">Sort by...</option>
+      <option value="dateDesc">Date: Newest First</option>
+      <option value="dateAsc">Date: Oldest First</option>
+      <option value="amountDesc">Amount: High to Low</option>
+      <option value="amountAsc">Amount: Low to High</option>
+      <option value="supplier">Supplier Name</option>
     </select>
 
-  </div>
-
-  <!-- ================= PAGINATION SETTINGS ================= -->
-  <div class="pagination-settings">
-    <label>Items per page:</label>
-
-    <select [(ngModel)]="itemsPerPage">
-      <option *ngFor="let size of pageSizes" [value]="size">
-        {{ size }}
-      </option>
+    <!-- DENSITY / ROWS PER PAGE -->
+    <select [(ngModel)]="itemsPerPage" (ngModelChange)="onPageSizeChange($event)" class="sort-select" title="Rows per page">
+      <option *ngFor="let size of pageSizes" [ngValue]="size">Density: {{ size }} rows</option>
     </select>
   </div>
 
@@ -72,6 +65,7 @@
 
       <thead>
         <tr>
+          <th>Invoice #</th>
           <th>Date</th>
           <th>Supplier</th>
           <th>Total Value</th>
@@ -87,10 +81,14 @@
         *ngFor="let p of filteredPurchases | paginate:{itemsPerPage:itemsPerPage,currentPage:page}">
 
       <!-- ================= PURCHASE ROW ================= -->
-      <tr>
+      <tr [class.highlighted-purchase]="p._id === targetPurchaseId">
 
         <!-- ===== EDIT MODE ===== -->
         <ng-container *ngIf="editingId === p._id; else viewRow">
+
+          <td>
+            <input type="text" [(ngModel)]="p.invoiceNumber" style="width:110px">
+          </td>
 
           <td>
             <input type="date" [(ngModel)]="p.invoiceDate">
@@ -127,6 +125,10 @@
         <!-- ===== VIEW MODE ===== -->
         <ng-template #viewRow>
 
+          <td class="invoice-col">
+            <span class="invoice-badge">{{ p.invoiceNumber || ('PO-' + p._id.slice(-6).toUpperCase()) }}</span>
+          </td>
+
           <td>{{ p.invoiceDate | date:'mediumDate' }}</td>
 
           <td>{{ p.supplierId?.name }}</td>
@@ -150,21 +152,51 @@
           </td>
 
           <td>
-            <button (click)="startEdit(p._id)" class="btn secondary">Edit</button>
-            <button (click)="deletePurchase(p._id)" class="btn danger">Delete</button>
+            <button *appCan="'purchase.update'" (click)="startEdit(p._id)" class="btn secondary">Edit</button>
+            <button *appCan="'purchase.delete'" (click)="deletePurchase(p._id)" class="btn danger">Delete</button>
             <button (click)="downloadSupplierStatement(p)" class="btn secondary" *ngIf="p.supplierId?._id">
-  <span class="material-icons" style="font-size:16px"></span> Statement
-</button>
+              <span class="material-icons" style="font-size:16px"></span> Statement
+            </button>
           </td>
 
         </ng-template>
 
       </tr>
 
+      <!-- ===== INLINE PAYMENT EDIT BAR ===== -->
+      <tr *ngIf="editingId === p._id" class="payment-edit-row">
+        <td colspan="7">
+          <div class="edit-payment-grid">
+            <div class="edit-field">
+              <label>Discount (₹):</label>
+              <input type="number" [(ngModel)]="p.discount" placeholder="0">
+            </div>
+            <div class="edit-field">
+              <label>Paid Amount (₹):</label>
+              <input type="number" [(ngModel)]="p.paidAmount" placeholder="0" [disabled]="p.paymentStatus === 'Pending'">
+            </div>
+            <div class="edit-field">
+              <label>Payment Method:</label>
+              <select [(ngModel)]="p.paymentMethod">
+                <option value="Cash">Cash</option>
+                <option value="UPI / GPay">UPI / GPay</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Credit">Credit</option>
+              </select>
+            </div>
+            <div class="edit-field full-notes">
+              <label>Notes / Remarks:</label>
+              <input type="text" [(ngModel)]="p.notes" placeholder="Payment ref, cheque #, or remarks...">
+            </div>
+          </div>
+        </td>
+      </tr>
+
       <!-- ================= EXPANDED PRODUCT TABLE ================= -->
       <tr *ngIf="expandedId === p._id" class="expand-row">
 
-        <td colspan="6">
+        <td colspan="7">
 
           <table class="product-table">
 
@@ -214,6 +246,29 @@
             </tbody>
 
           </table>
+
+          <div class="expanded-payment-summary" *ngIf="editingId !== p._id">
+            <div class="summary-chip">
+              <span class="label">Discount:</span>
+              <span class="val">₹{{ (p.discount || 0) | number:'1.2-2' }}</span>
+            </div>
+            <div class="summary-chip">
+              <span class="label">Paid:</span>
+              <span class="val paid-text">₹{{ (p.paidAmount || 0) | number:'1.2-2' }}</span>
+            </div>
+            <div class="summary-chip">
+              <span class="label">Balance:</span>
+              <span class="val" [class.due-text]="(p.balanceAmount || 0) > 0">₹{{ (p.balanceAmount || 0) | number:'1.2-2' }}</span>
+            </div>
+            <div class="summary-chip">
+              <span class="label">Method:</span>
+              <span class="val">{{ p.paymentMethod || 'Cash' }}</span>
+            </div>
+            <div class="summary-chip notes-chip" *ngIf="p.notes">
+              <span class="label">Notes:</span>
+              <span class="val">{{ p.notes }}</span>
+            </div>
+          </div>
 
         </td>
 

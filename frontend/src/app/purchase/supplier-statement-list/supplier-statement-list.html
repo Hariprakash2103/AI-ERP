@@ -1,0 +1,231 @@
+<div class="page-wrapper">
+
+  <!-- ═══════════ PRINT HEADER (visible only in print) ════════════ -->
+  <div class="print-header">
+    <div class="print-company">
+      <div class="print-brand-box">
+        <img [src]="businessSettings.getEffectiveLogoUrl()" (error)="businessSettings.onLogoError($event)" [alt]="businessSettings.settings().businessName" class="print-logo" />
+        <div class="print-brand-text">
+          <h2>{{ businessSettings.settings().businessName | uppercase }}</h2>
+          <p class="print-tagline" *ngIf="businessSettings.settings().businessSubtitle">{{ businessSettings.settings().businessSubtitle }}</p>
+          <p class="print-addr">{{ businessSettings.settings().address }}</p>
+          <p class="print-meta"><strong>GSTIN:</strong> {{ businessSettings.settings().gstin || '—' }} &nbsp;|&nbsp; <strong>Phone:</strong> {{ businessSettings.settings().phone }} &nbsp;|&nbsp; <strong>Email:</strong> {{ businessSettings.settings().email }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="print-info">
+      <div class="print-badge-title">ALL SUPPLIERS STATEMENT SUMMARY</div>
+      <table class="info-table">
+        <tr><td>Suppliers:</td><td><strong>{{ totalCount }} Listed</strong></td></tr>
+        <tr><td>Period:</td><td><strong>{{ getPeriodLabel() }}</strong></td></tr>
+        <tr><td>Generated:</td><td>{{ now | date:'dd MMM yyyy HH:mm' }}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       TOAST NOTIFICATION
+  ════════════════════════════════════════════ -->
+  <div class="toast" *ngIf="toast" [class.toast-error]="toastType==='error'" [class.toast-info]="toastType==='info'">
+    <span class="material-icons">{{ toastType === 'error' ? 'error' : toastType === 'info' ? 'info' : 'check_circle' }}</span>
+    {{ toast }}
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       PAGE HEADER
+  ════════════════════════════════════════════ -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">📊 Supplier Statements</h1>
+      <p class="page-sub">Ledger &amp; account statements for all suppliers</p>
+    </div>
+
+    <div class="page-controls">
+
+      <!-- GLOBAL DOWNLOAD MENU -->
+      <div class="global-menu-wrapper">
+        <button class="btn secondary" (click)="toggleGlobalMenu()">
+          <span class="material-icons">cloud_download</span>
+          Download All
+          <span class="material-icons arrow-icon">expand_more</span>
+        </button>
+
+        <div class="dropdown-menu" *ngIf="showGlobalMenu">
+          <button class="drop-item" (click)="downloadAllPdf()" [disabled]="loadingPdf">
+            <span class="material-icons">picture_as_pdf</span>
+            <div>
+              <div class="drop-title">Download All PDF</div>
+              <div class="drop-sub">Single merged PDF for all suppliers</div>
+            </div>
+          </button>
+          <button class="drop-item" (click)="downloadAllCsv()" [disabled]="loadingCsv">
+            <span class="material-icons">table_view</span>
+            <div>
+              <div class="drop-title">Download All CSV</div>
+              <div class="drop-sub">Combined spreadsheet for all suppliers</div>
+            </div>
+          </button>
+          <button class="drop-item" (click)="downloadAllZip()" [disabled]="loadingZip">
+            <span class="material-icons">folder_zip</span>
+            <div>
+              <div class="drop-title">Download ZIP</div>
+              <div class="drop-sub">Individual PDFs zipped together</div>
+            </div>
+          </button>
+          <div class="drop-divider"></div>
+          <button class="drop-item" (click)="printAll()">
+            <span class="material-icons">print</span>
+            <div>
+              <div class="drop-title">Print All</div>
+              <div class="drop-sub">Print current view</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       FILTER BAR
+  ════════════════════════════════════════════ -->
+  <div class="filter-bar">
+
+    <!-- Search -->
+    <div class="filter-item search-wrap">
+      <span class="material-icons search-icon">search</span>
+      <input
+        type="text"
+        placeholder="Search supplier..."
+        [(ngModel)]="search"
+        (input)="applyFilters()"
+        class="filter-input search-input"
+        id="stmt-search" />
+    </div>
+
+    <!-- Date preset -->
+    <select [(ngModel)]="selectedRange" (change)="applyFilters()" class="filter-select">
+      <option *ngFor="let o of dateOptions" [value]="o.value">{{ o.label }}</option>
+    </select>
+
+    <!-- Custom date -->
+    <div *ngIf="selectedRange==='custom'" class="custom-date">
+      <input type="date" [(ngModel)]="customFrom" (change)="applyFilters()" class="filter-input" />
+      <span>to</span>
+      <input type="date" [(ngModel)]="customTo" (change)="applyFilters()" class="filter-input" />
+    </div>
+
+    <!-- Status filter -->
+    <select [(ngModel)]="statusFilter" (change)="applyFilters()" class="filter-select">
+      <option value="">All Status</option>
+      <option value="Paid">Paid Only</option>
+      <option value="Partial">Partially Paid</option>
+      <option value="Pending">Pending Only</option>
+    </select>
+
+    <!-- Items per page -->
+    <select [(ngModel)]="limit" (change)="onLimitChange()" class="filter-select filter-select-sm">
+      <option *ngFor="let n of pageSizes" [value]="n">{{ n }} / page</option>
+    </select>
+
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       LOADING
+  ════════════════════════════════════════════ -->
+  <div *ngIf="loading" class="spinner-wrap">
+    <div class="spinner"></div>
+    <p>Loading supplier data…</p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       ERROR
+  ════════════════════════════════════════════ -->
+  <div *ngIf="error && !loading" class="empty-state error-state">
+    <span class="material-icons">error_outline</span>
+    <h3>Failed to load</h3>
+    <p>{{ error }}</p>
+    <button class="btn primary" (click)="load()">Retry</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       EMPTY STATE
+  ════════════════════════════════════════════ -->
+  <div *ngIf="!loading && !error && suppliers.length === 0" class="empty-state">
+    <span class="material-icons">receipt_long</span>
+    <h3>No suppliers found</h3>
+    <p>Try changing filters or check if purchases have been recorded.</p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       TABLE
+  ════════════════════════════════════════════ -->
+  <div class="table-container" *ngIf="!loading && !error && suppliers.length > 0">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Supplier Name</th>
+            <th>Contact</th>
+            <th>Address</th>
+            <th>Total Purchase</th>
+            <th>Total Paid</th>
+            <th>Outstanding</th>
+            <th>Last Transaction</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of suppliers; let i = index; trackBy: trackById"
+              [class.row-paid]="s.status==='Paid'"
+              [class.row-partial]="s.status==='Partial'"
+              [class.row-pending]="s.status==='Pending'">
+            <td>{{ (page - 1) * limit + i + 1 }}</td>
+            <td class="supplier-name">{{ s.supplierName || '—' }}</td>
+            <td>{{ s.contact || '—' }}</td>
+            <td class="address-cell">{{ s.address || '—' }}</td>
+            <td class="amount">₹{{ s.totalPurchase | number:'1.2-2' }}</td>
+            <td class="amount paid-amount">₹{{ s.totalPaid | number:'1.2-2' }}</td>
+            <td class="amount outstanding">₹{{ s.outstandingBalance | number:'1.2-2' }}</td>
+            <td>{{ s.lastTransactionDate ? (s.lastTransactionDate | date:'dd MMM yyyy') : '—' }}</td>
+            <td><span [class]="getStatusClass(s.status)">{{ s.status }}</span></td>
+            <td>
+              <div class="action-group">
+                <button class="btn-action view"    (click)="viewStatement(s._id)"       title="View Statement">
+                  <span class="material-icons">visibility</span>
+                </button>
+                <button class="btn-action pdf"     (click)="downloadPdf(s._id, s.supplierName)"  title="Download PDF">
+                  <span class="material-icons">picture_as_pdf</span>
+                </button>
+                <button class="btn-action csv"     (click)="downloadCsv(s._id, s.supplierName)"  title="Download CSV">
+                  <span class="material-icons">table_view</span>
+                </button>
+                <button class="btn-action printer" (click)="printStatement(s._id)"      title="Print">
+                  <span class="material-icons">print</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- PAGINATION -->
+    <div class="pagination-wrap">
+      <span class="record-count">
+        Showing {{ (page - 1) * limit + 1 }} -
+{{ getMin(page * limit, totalCount) }}
+of {{ totalCount }} suppliers
+      </span>
+      <pagination-controls
+        (pageChange)="onPageChange($event)"
+        [id]="'stmt-list'"
+        [responsive]="true">
+      </pagination-controls>
+    </div>
+
+  </div>
+
+</div>

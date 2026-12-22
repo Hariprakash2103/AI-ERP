@@ -7,7 +7,7 @@
       </h1>
       <p class="text-sm text-textSecondary font-medium">Precision tracking for your stock, logistics, and pricing assets.</p>
     </div>
-    <button (click)="addProduct()" class="premium-gradient text-white px-6 py-3 rounded-2xl text-sm font-bold transition-all shadow-premium flex items-center justify-center gap-2 hover-scale w-full lg:w-auto">
+    <button *appCan="'product.create'" (click)="addProduct()" class="premium-gradient text-white px-6 py-3 rounded-2xl text-sm font-bold transition-all shadow-premium flex items-center justify-center gap-2 hover-scale w-full lg:w-auto">
       <lucide-icon [name]="icons.Plus" class="w-5 h-5"></lucide-icon>
       Initialize Product
     </button>
@@ -188,8 +188,8 @@
             </td>
             <td class="px-8 py-6 text-right">
               <div class="flex items-center justify-end gap-3" *ngIf="editingId !== p._id">
-                <button (click)="editProduct(p)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon></button>
-                <button (click)="deleteProduct(p)" class="p-3 bg-danger-color/5 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon></button>
+                <button *appCan="'product.update'" (click)="editProduct(p)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon></button>
+                <button *appCan="'product.delete'" (click)="deleteProduct(p)" class="p-3 bg-danger-color/5 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon></button>
               </div>
               <div class="flex items-center justify-end gap-3" *ngIf="editingId === p._id">
                 <button (click)="saveEdit(p)" class="p-3 bg-success-color text-white rounded-xl shadow-premium hover-scale transition-all"><lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon></button>
@@ -291,8 +291,8 @@
         <!-- Action Strip -->
         <div class="flex gap-3">
           <ng-container *ngIf="editingId !== p._id">
-            <button (click)="editProduct(p)" class="flex-1 bg-surface border border-border text-textSecondary py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-primary/10 transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon> Modify</button>
-            <button (click)="deleteProduct(p)" class="flex-1 bg-danger-color/5 text-danger-color py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-danger-color hover:text-white transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon> Purge</button>
+            <button *appCan="'product.update'" (click)="editProduct(p)" class="flex-1 bg-surface border border-border text-textSecondary py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-primary/10 transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon> Modify</button>
+            <button *appCan="'product.delete'" (click)="deleteProduct(p)" class="flex-1 bg-danger-color/5 text-danger-color py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-danger-color hover:text-white transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon> Purge</button>
           </ng-container>
           <ng-container *ngIf="editingId === p._id">
             <button (click)="saveEdit(p)" class="flex-1 bg-success-color text-white py-4 rounded-2xl text-xs font-black uppercase tracking-widest shadow-premium hover-scale flex justify-center items-center gap-2 transition-all"><lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon> Authorize</button>

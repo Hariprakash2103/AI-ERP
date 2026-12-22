@@ -1,35 +1,12 @@
-const nodemailer = require('nodemailer');
 const Supplier = require('../models/supplier.model');
 const Purchase = require('../models/purchase.model');
 const Forecast = require('../models/forecast.model');
 const PurchaseRecommendation = require('../models/purchaseRecommendation.model');
 const Notification = require('../models/notification.model');
 const PlanningPolicy = require('../models/planningPolicy.model');
+const { sendEmail, isEmailConfigured } = require('./mailer');
+const { getBusinessSettings } = require('../services/businessSettings.service');
 require('dotenv').config();
-
-// Reuse a single transporter instead of creating a new one on every call.
-const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 465,
-  secure: true,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-  connectionTimeout: 15000,
-  greetingTimeout: 15000,
-  socketTimeout: 15000,
-});
-
-if (process.env.NODE_ENV !== 'test') {
-  transporter.verify((err) => {
-    if (err) {
-      console.error('❌ Mail transporter verification failed:', err.message);
-    } else {
-      console.log('✅ Mail transporter is ready to send emails');
-    }
-  });
-}
 
 function escapeHtml(val) {
   return String(val ?? '')
@@ -171,6 +148,7 @@ async function checkLowStock(product, options = {}) {
       ? `MRP Reorder Alert: ${escapeHtml(product.itemName)}`
       : `Low Stock Alert: ${escapeHtml(product.itemName)}`;
 
+    const biz = await getBusinessSettings();
     const htmlMessage = `
 <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 620px; margin: auto; color: #333;">
   <div style="background-color: #D32F2F; color: #fff; padding: 15px; border-radius: 5px 5px 0 0;">
@@ -213,7 +191,7 @@ async function checkLowStock(product, options = {}) {
     <p style="margin-top: 20px;">Please review the MRP Purchase Recommendation workflow to authorize replenishment.</p>
 
     <p>Best regards,<br/>
-    <strong>Wigro Green Tech ERP — Inventory &amp; MRP Intelligence</strong></p>
+    <strong>${escapeHtml(biz.businessName)} ERP — Inventory &amp; MRP Intelligence</strong></p>
 
     <hr style="border: none; border-top: 1px solid #ccc; margin: 20px 0;">
     <small style="color: #777;">This is an automated message. Please do not reply directly to this email.</small>
@@ -223,9 +201,9 @@ async function checkLowStock(product, options = {}) {
 
     let emailSent = false;
     let emailError = '';
-    if (!options.skipEmail && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+    if (!options.skipEmail && isEmailConfigured()) {
       try {
-        const info = await transporter.sendMail({
+        const info = await sendEmail({
           from: `"Inventory Alerts" <${process.env.EMAIL_USER}>`,
           to: recipientEmail,
           subject: alertHeading,
@@ -237,8 +215,8 @@ async function checkLowStock(product, options = {}) {
         emailError = mailErr.message;
         console.error(`❌ Failed to send low stock alert for ${product.itemName}:`, mailErr.message);
       }
-    } else if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      emailError = 'SMTP credentials (EMAIL_USER/EMAIL_PASS) not configured';
+    } else if (!isEmailConfigured()) {
+      emailError = 'Gmail API credentials (EMAIL_USER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN) not configured';
     }
 
     const notif = await Notification.create({

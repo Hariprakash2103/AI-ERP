@@ -7,6 +7,7 @@ const authorizePermission = require('../middleware/rbac.middleware');
 const { sendInvoiceEmail } = require('../utils/mailer');
 const checkLowStock = require('../utils/stockAlert'); 
 const Counter = require('../models/counter.model');
+const { getBusinessSettings, toSnapshot } = require('../services/businessSettings.service');
 
 router.post('/', auth, authorizePermission('invoice.create'), async (req, res) => {
   try {
@@ -40,10 +41,12 @@ router.post('/', auth, authorizePermission('invoice.create'), async (req, res) =
     }
 
     const invoiceNo = await generateInvoiceNumber();
+    const businessSnapshot = toSnapshot(await getBusinessSettings());
 
     const invoice = new Invoice({
       invoiceNo,
-      name, address, land, phone, email, status, products, totalInvoiceValue
+      name, address, land, phone, email, status, products, totalInvoiceValue,
+      businessSnapshot
     });
 
     await invoice.save();

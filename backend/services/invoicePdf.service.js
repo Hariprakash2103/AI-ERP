@@ -233,11 +233,21 @@ function ensureSpace(doc, y, needed, onNewPage) {
 
 // ==================== Main render function ====================
 
+const {
+  DEFAULT_BUSINESS_NAME,
+  getDefaultSettings,
+  getImageDimensionsFromBuffer,
+} = require("./businessSettings.service");
+
 /**
  * Draws the full invoice into an existing PDFDocument.
  * Caller owns doc creation / piping / doc.end().
  */
-function renderInvoice(doc, inv) {
+function renderInvoice(doc, inv, options = {}) {
+  const biz = { ...getDefaultSettings(), ...(options.settings || (inv && inv.businessSnapshot) || {}) };
+  const isDefaultBusiness =
+    String(biz.businessName || "").trim().toUpperCase() === DEFAULT_BUSINESS_NAME.toUpperCase();
+
   // Register Tamil font once per document
   console.log("Looking for Tamil font at:", TAMIL_FONT_PATH, "| exists:", fs.existsSync(TAMIL_FONT_PATH));
   if (fs.existsSync(TAMIL_FONT_PATH)) {
@@ -251,43 +261,60 @@ function renderInvoice(doc, inv) {
   // ---------- Header ----------
   const logoW = 90;
   let logoH = logoW; // fallback if dimensions can't be read
-  if (fs.existsSync(LOGO_PATH)) {
+  const logoBuffer = options.logoBuffer || (fs.existsSync(LOGO_PATH) ? fs.readFileSync(LOGO_PATH) : null);
+  if (logoBuffer) {
     try {
-      const dims = getJpegDimensions(LOGO_PATH);
-      logoH = logoW * (dims.height / dims.width);
+      const dims = getImageDimensionsFromBuffer(logoBuffer);
+      if (dims && dims.width > 0) {
+        logoH = logoW * (dims.height / dims.width);
+      }
+      doc.image(logoBuffer, PAGE_MARGIN, y, { width: logoW });
     } catch (e) {
-      // keep fallback square assumption if the file can't be probed
+      console.warn("Logo render failed in invoice PDF:", e.message);
     }
-    doc.image(LOGO_PATH, PAGE_MARGIN, y, { width: logoW });
   }
 
   const companyX = PAGE_MARGIN + logoW + 15;
   const companyW = contentWidth - logoW - 15;
 
   doc.font("Helvetica-Bold").fontSize(18).fillColor("#1a1a1a")
-    .text("WIGRO GREEN TECH", companyX, y, { width: companyW, align: "center" });
+    .text(String(biz.businessName || DEFAULT_BUSINESS_NAME).toUpperCase(), companyX, y, { width: companyW, align: "center" });
 
   let cy = doc.y + 2;
 
-  if (fs.existsSync(TAMIL_FONT_PATH)) {
+  if (isDefaultBusiness && fs.existsSync(TAMIL_FONT_PATH)) {
     doc.font("Tamil").fontSize(14).fillColor("#1a1a1a")
       .text("ஸ்ரீ ஹரி பெர்டிலைசர்ஸ்", companyX, cy, { width: companyW, align: "center" });
     cy = doc.y + 2;
   }
 
-  doc.font("Helvetica").fontSize(9).fillColor("#555555")
-    .text("(Your One-Stop, Well Equipped Agro Clinic)", companyX, cy, { width: companyW, align: "center" });
-  cy = doc.y;
-  doc.text("310E, AA Builders Complex, Sivakasi Road, Malli, Srivilliputtur - 626141", companyX, cy, { width: companyW, align: "center" });
-  cy = doc.y;
-  doc.fontSize(8).text(
-    "PL.NO: TN/2025-26/VNGR/SVPR/RL0006; FL.NO: 465/RS/VNR/SVPR/2025-2030; SL.NO: 2432/VNR/2025",
-    companyX, cy, { width: companyW, align: "center" }
-  );
-  cy = doc.y;
-  doc.fontSize(9).text("Email: wigrogreentech@gmail.com | Phone: 63830 26582, 94882 35216", companyX, cy, { width: companyW, align: "center" });
-  cy = doc.y;
-  doc.font("Helvetica-Bold").text("GSTIN: 33GFTPP1334G1Z9", companyX, cy, { width: companyW, align: "center" });
+  if (biz.businessSubtitle) {
+    doc.font("Helvetica").fontSize(9).fillColor("#555555")
+      .text(biz.businessSubtitle, companyX, cy, { width: companyW, align: "center" });
+    cy = doc.y;
+  }
+  if (biz.address) {
+    doc.font("Helvetica").fontSize(9).fillColor("#555555")
+      .text(biz.address, companyX, cy, { width: companyW, align: "center" });
+    cy = doc.y;
+  }
+  if (isDefaultBusiness) {
+    doc.fontSize(8).text(
+      "PL.NO: TN/2025-26/VNGR/SVPR/RL0006; FL.NO: 465/RS/VNR/SVPR/2025-2030; SL.NO: 2432/VNR/2025",
+      companyX, cy, { width: companyW, align: "center" }
+    );
+    cy = doc.y;
+  }
+  const contactParts = [];
+  if (biz.email) contactParts.push(`Email: ${biz.email}`);
+  if (biz.phone) contactParts.push(`Phone: ${biz.phone}`);
+  if (contactParts.length > 0) {
+    doc.fontSize(9).text(contactParts.join(" | "), companyX, cy, { width: companyW, align: "center" });
+    cy = doc.y;
+  }
+  if (biz.gstin) {
+    doc.font("Helvetica-Bold").text(`GSTIN: ${biz.gstin}`, companyX, cy, { width: companyW, align: "center" });
+  }
 
   y = Math.max(doc.y, y + logoH) + 10;
 

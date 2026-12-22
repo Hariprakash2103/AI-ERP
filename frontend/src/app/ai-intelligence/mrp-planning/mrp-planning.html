@@ -1,0 +1,280 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface border border-border rounded-2xl p-5 shadow-soft">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+        <lucide-icon [name]="icons.Calculator" class="w-5 h-5"></lucide-icon>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-textPrimary">MRP Planning &amp; Purchase Recommendations</h1>
+        <p class="text-xs text-textSecondary">Material Requirements Planning, Manager Approval Workflow &amp; PO Goods Receipt</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button (click)="activeTab = 'mrp'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+        [ngClass]="activeTab === 'mrp' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
+        MRP Matrix
+      </button>
+      <button (click)="activeTab = 'recommendations'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+        [ngClass]="activeTab === 'recommendations' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
+        Recommendations ({{ recommendations.length }})
+      </button>
+      <button *appCan="'mrp.calculate'" (click)="runCalculate()" [disabled]="calculating"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">
+        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        {{ calculating ? 'Calculating...' : 'Calculate MRP' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Visible MRP Formula Banner (Phase 17) -->
+  <div class="bg-primary/5 border border-primary/20 rounded-2xl p-4 text-xs text-textPrimary flex flex-col md:flex-row md:items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <lucide-icon [name]="icons.Info" class="w-4 h-4 text-primary shrink-0"></lucide-icon>
+      <span>
+        <strong>MRP Formula:</strong>
+        <code>Available Stock = Current - Reserved</code> &nbsp;|&nbsp;
+        <code>Net Requirement = Forecast Demand + Safety Stock - Available Stock - Pending PO</code> &nbsp;|&nbsp;
+        <code>Recommended Purchase = MAX(0, Net Requirement)</code>
+      </span>
+    </div>
+    <span class="text-textSecondary shrink-0">Pending POs only count <strong>ORDERED</strong> (undelivered) POs.</span>
+  </div>
+
+  <div *ngIf="message" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-medium">{{ message }}</div>
+  <div *ngIf="error" class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-medium">{{ error }}</div>
+
+  <!-- TAB 1: MRP MATRIX -->
+  <div *ngIf="activeTab === 'mrp'" class="space-y-4">
+    <!-- Filters -->
+    <div class="bg-surface border border-border rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+      <input type="text" [(ngModel)]="search" (input)="applyFilters()" placeholder="Search product, code, supplier..."
+        class="px-3 py-2 rounded-xl bg-background border border-border text-textPrimary" />
+
+      <select [(ngModel)]="categoryFilter" (change)="applyFilters()" class="px-3 py-2 rounded-xl bg-background border border-border text-textPrimary">
+        <option value="">All Categories</option>
+        <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+      </select>
+
+      <select [(ngModel)]="supplierFilter" (change)="applyFilters()" class="px-3 py-2 rounded-xl bg-background border border-border text-textPrimary">
+        <option value="">All Suppliers</option>
+        <option *ngFor="let s of suppliers" [value]="s._id">{{ s.name }}</option>
+      </select>
+
+      <select [(ngModel)]="statusFilter" (change)="applyFilters()" class="px-3 py-2 rounded-xl bg-background border border-border text-textPrimary">
+        <option value="">All MRP Statuses</option>
+        <option value="URGENT_REORDER">Urgent Reorder</option>
+        <option value="REORDER_REQUIRED">Reorder Required</option>
+        <option value="MONITOR">Monitor</option>
+        <option value="SUFFICIENT_STOCK">Sufficient Stock</option>
+        <option value="INSUFFICIENT_DATA">Insufficient Data</option>
+      </select>
+
+      <select [(ngModel)]="riskFilter" (change)="applyFilters()" class="px-3 py-2 rounded-xl bg-background border border-border text-textPrimary">
+        <option value="">All Risk Levels</option>
+        <option value="HIGH_RISK">High Risk</option>
+        <option value="MEDIUM_RISK">Medium Risk</option>
+        <option value="LOW_RISK">Low Risk</option>
+        <option value="UNKNOWN">Unknown</option>
+      </select>
+    </div>
+
+    <!-- MRP Table -->
+    <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+            <tr>
+              <th class="p-3">Product</th>
+              <th class="p-3 text-right">Forecast</th>
+              <th class="p-3 text-right">Current (Avail)</th>
+              <th class="p-3 text-right">Safety Stock</th>
+              <th class="p-3 text-right">Pending PO</th>
+              <th class="p-3 text-right">Reorder Point</th>
+              <th class="p-3 text-right">Net Req.</th>
+              <th class="p-3 text-right">Recommended</th>
+              <th class="p-3">Stockout Risk</th>
+              <th class="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr *ngFor="let item of items" class="hover:bg-primary/5 transition">
+              <td class="p-3">
+                <div class="font-bold text-textPrimary">{{ item.itemName }}</div>
+                <div class="text-[10px] text-textSecondary">
+                  {{ item.category }} · {{ item.supplierName || 'No linked supplier' }}
+                  <span *ngIf="item.supplierLeadTimeDays !== null"> · LT: {{ item.supplierLeadTimeDays }}d</span>
+                </div>
+              </td>
+              <td class="p-3 text-right">
+                <ng-container *ngIf="item.forecastDemand !== null; else noF">{{ item.forecastDemand }}</ng-container>
+                <ng-template #noF><span class="text-amber-500">Insufficient</span></ng-template>
+                <div class="text-[10px] text-textSecondary">{{ item.modelUsed }}</div>
+              </td>
+              <td class="p-3 text-right">
+                <span class="font-bold text-textPrimary">{{ item.currentStock }}</span>
+                <span class="text-[10px] text-textSecondary"> ({{ item.availableStock }})</span>
+              </td>
+              <td class="p-3 text-right text-textPrimary" [title]="item.safetyStockMethod">{{ item.safetyStock }}</td>
+              <td class="p-3 text-right text-textPrimary">{{ item.pendingPurchase }}</td>
+              <td class="p-3 text-right text-textSecondary">
+                {{ item.reorderPoint !== null ? item.reorderPoint : 'Unset' }}
+              </td>
+              <td class="p-3 text-right font-mono" [title]="item.formulaBreakdown">{{ item.netRequirement }}</td>
+              <td class="p-3 text-right font-bold text-primary">{{ item.recommendedQuantity }}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  [ngClass]="{
+                    'bg-red-500/15 text-red-500': item.stockoutRisk === 'HIGH_RISK',
+                    'bg-amber-500/15 text-amber-500': item.stockoutRisk === 'MEDIUM_RISK',
+                    'bg-emerald-500/15 text-emerald-500': item.stockoutRisk === 'LOW_RISK',
+                    'bg-slate-500/15 text-slate-400': item.stockoutRisk === 'UNKNOWN'
+                  }">
+                  {{ item.stockoutRisk }}
+                </span>
+              </td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" [ngClass]="getMrpStatusClass(item.status)">
+                  {{ item.status }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: PURCHASE RECOMMENDATIONS WORKFLOW -->
+  <div *ngIf="activeTab === 'recommendations'" class="space-y-4">
+    <div class="flex items-center gap-3">
+      <select [(ngModel)]="workflowFilter" (change)="loadAll()" class="px-3 py-2 text-xs rounded-xl bg-surface border border-border text-textPrimary">
+        <option value="">All Workflow States</option>
+        <option value="PENDING_REVIEW">Pending Review</option>
+        <option value="APPROVED">Approved</option>
+        <option value="MODIFIED">Modified</option>
+        <option value="ORDERED">Ordered (PO Created)</option>
+        <option value="RECEIVED">Received</option>
+        <option value="REJECTED">Rejected</option>
+      </select>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-background/70 text-textSecondary uppercase text-[10px] tracking-wider border-b border-border">
+            <tr>
+              <th class="p-3">Product</th>
+              <th class="p-3">Period / Formula</th>
+              <th class="p-3 text-right">Rec. Qty</th>
+              <th class="p-3 text-right">Approved Qty</th>
+              <th class="p-3">MRP Status</th>
+              <th class="p-3">Workflow</th>
+              <th class="p-3">PO Reference</th>
+              <th class="p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr *ngFor="let rec of recommendations" class="hover:bg-primary/5">
+              <td class="p-3">
+                <div class="font-bold text-textPrimary">{{ rec.productId?.itemName || 'Product' }}</div>
+                <div class="text-[10px] text-textSecondary">{{ rec.supplierId?.name || 'Supplier not assigned' }}</div>
+              </td>
+              <td class="p-3">
+                <div class="font-medium text-textPrimary">{{ rec.planningPeriod }}</div>
+                <div class="text-[10px] text-textSecondary font-mono">{{ rec.formulaBreakdown }}</div>
+              </td>
+              <td class="p-3 text-right font-bold text-primary">{{ rec.recommendedQuantity }}</td>
+              <td class="p-3 text-right font-bold text-textPrimary">{{ rec.approvedQuantity ?? '—' }}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" [ngClass]="getMrpStatusClass(rec.status)">
+                  {{ rec.status }}
+                </span>
+              </td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-background border border-border text-textPrimary">
+                  {{ rec.workflowStatus }}
+                </span>
+              </td>
+              <td class="p-3 text-textSecondary">
+                <ng-container *ngIf="rec.purchaseOrderId">
+                  <div class="font-semibold text-textPrimary">{{ rec.purchaseOrderId.invoiceNumber }}</div>
+                  <div class="text-[10px]">{{ rec.purchaseOrderId.orderStatus }}</div>
+                </ng-container>
+                <span *ngIf="!rec.purchaseOrderId">—</span>
+              </td>
+              <td class="p-3">
+                <div class="flex flex-wrap gap-1.5">
+                  <button *appCan="'purchaseRecommendation.approve'"
+                    [hidden]="rec.workflowStatus !== 'PENDING_REVIEW' || rec.recommendedQuantity <= 0"
+                    (click)="openApproveModal(rec)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700">
+                    <lucide-icon [name]="icons.Check" class="w-3 h-3"></lucide-icon> Approve / PO
+                  </button>
+                  <button *appCan="'purchaseRecommendation.approve'"
+                    [hidden]="rec.workflowStatus !== 'PENDING_REVIEW'"
+                    (click)="rejectRec(rec)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/15 text-red-500 text-[11px] font-semibold hover:bg-red-500/25">
+                    <lucide-icon [name]="icons.X" class="w-3 h-3"></lucide-icon> Reject
+                  </button>
+                  <button *appCan="'purchase.update'"
+                    [hidden]="rec.workflowStatus !== 'ORDERED' || rec.purchaseOrderId?.orderStatus !== 'ORDERED'"
+                    (click)="receiveGoods(rec)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-[11px] font-semibold hover:opacity-90">
+                    <lucide-icon [name]="icons.PackageCheck" class="w-3 h-3"></lucide-icon> Receive Goods
+                  </button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="recommendations.length === 0">
+              <td colspan="8" class="p-8 text-center text-textSecondary">No purchase recommendations persisted yet. Click "Calculate MRP" above.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approval Modal -->
+  <div *ngIf="reviewTarget" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <h3 class="text-base font-bold text-textPrimary">Authorize Purchase Recommendation</h3>
+      <p class="text-xs text-textSecondary">
+        Product: <strong class="text-textPrimary">{{ reviewTarget.productId?.itemName }}</strong> ·
+        Recommended: <strong>{{ reviewTarget.recommendedQuantity }}</strong>
+      </p>
+
+      <div class="space-y-3 text-xs">
+        <label class="block space-y-1">
+          <span class="text-textSecondary font-medium">Approved Quantity (Modify if needed)</span>
+          <input type="number" min="1" [(ngModel)]="reviewQty" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+        </label>
+
+        <label class="flex items-center gap-2">
+          <input type="checkbox" [(ngModel)]="createPO" />
+          <span class="text-textPrimary font-medium">Create Purchase Order (Status: ORDERED — awaiting goods receipt)</span>
+        </label>
+
+        <label *ngIf="createPO" class="block space-y-1">
+          <span class="text-textSecondary font-medium">Supplier</span>
+          <select [(ngModel)]="reviewSupplierId" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary">
+            <option *ngFor="let s of suppliers" [value]="s._id">
+              {{ s.name }} {{ s.leadTimeDays !== null && s.leadTimeDays !== undefined ? '(LT: ' + s.leadTimeDays + 'd)' : '' }}
+            </option>
+          </select>
+        </label>
+
+        <label class="block space-y-1">
+          <span class="text-textSecondary font-medium">Manager Notes</span>
+          <textarea [(ngModel)]="reviewNotes" rows="2" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary"></textarea>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button (click)="reviewTarget = null" class="px-4 py-2 rounded-xl text-xs border border-border text-textSecondary">Cancel</button>
+        <button (click)="confirmApprove()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Confirm Approval</button>
+      </div>
+    </div>
+  </div>
+</div>

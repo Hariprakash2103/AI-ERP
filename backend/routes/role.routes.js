@@ -5,6 +5,7 @@ const User = require('../models/user.model');
 const auth = require('../middleware/auth.middleware');
 const authorizePermission = require('../middleware/rbac.middleware');
 const auditService = require('../services/audit.service');
+const { getClientIp } = require('../utils/clientIp');
 
 // 1. GET ALL ROLES
 router.get('/', auth, authorizePermission('role.view'), async (req, res) => {
@@ -60,7 +61,7 @@ router.post('/', auth, authorizePermission('role.create'), async (req, res) => {
       resourceName: newRole.name,
       description: `Created dynamic role: ${newRole.name} (${newRole.code})`,
       newValues: { name, code, permissions },
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -117,7 +118,7 @@ router.put('/:id', auth, authorizePermission('role.update'), async (req, res) =>
       oldValues,
       newValues,
       changedFields,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -164,7 +165,7 @@ router.post('/:id/clone', auth, authorizePermission('role.clone'), async (req, r
       resourceId: cloned._id,
       resourceName: cloned.name,
       description: `Cloned role '${sourceRole.name}' to create '${cloned.name}' (${cloned.code})`,
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 
@@ -205,7 +206,7 @@ router.delete('/:id', auth, authorizePermission('role.delete'), async (req, res)
       resourceName: role.name,
       description: `Role '${role.name}' was permanently deleted.`,
       oldValues: { name: role.name, code: role.code },
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers['user-agent']
     });
 

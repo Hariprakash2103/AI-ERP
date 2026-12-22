@@ -1,0 +1,168 @@
+<div class="security-root p-6 space-y-6">
+  <!-- Page Header -->
+  <div class="flex justify-between items-center">
+    <div>
+      <h1 class="text-3xl font-black text-textPrimary tracking-tight">Security Control Panel</h1>
+      <p class="text-sm text-textSecondary font-medium">Global session manager, lockout controls, and real-time brute force logs.</p>
+    </div>
+    <button (click)="refreshDashboard()" class="p-3 bg-surface border border-border text-textSecondary hover:text-primary rounded-2xl shadow-premium hover-scale transition-all">
+      <lucide-icon [img]="icons.RefreshCw" class="w-5 h-5" [class.animate-spin]="loading"></lucide-icon>
+    </button>
+  </div>
+
+  <!-- KPI Indicators Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" [class.loading-shimmer]="loading">
+    <!-- Successful Logins -->
+    <div class="bg-surface border border-border p-5 rounded-3xl shadow-premium flex gap-4 items-center">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
+        <lucide-icon [img]="icons.CheckCircle" class="w-6 h-6"></lucide-icon>
+      </div>
+      <div>
+        <div class="text-2xl font-black text-textPrimary leading-none mb-1">{{ summary?.successfulLogins || 0 }}</div>
+        <div class="text-[9px] font-black text-textSecondary uppercase tracking-widest">Successful Logins</div>
+      </div>
+    </div>
+    <!-- Failed Logins -->
+    <div class="bg-surface border border-border p-5 rounded-3xl shadow-premium flex gap-4 items-center">
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+        <lucide-icon [img]="icons.AlertTriangle" class="w-6 h-6"></lucide-icon>
+      </div>
+      <div>
+        <div class="text-2xl font-black text-textPrimary leading-none mb-1">{{ summary?.failedLogins || 0 }}</div>
+        <div class="text-[9px] font-black text-textSecondary uppercase tracking-widest">Failed Logins</div>
+      </div>
+    </div>
+    <!-- Locked Accounts -->
+    <div class="bg-surface border border-border p-5 rounded-3xl shadow-premium flex gap-4 items-center">
+      <div class="w-12 h-12 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
+        <lucide-icon [img]="icons.Lock" class="w-6 h-6"></lucide-icon>
+      </div>
+      <div>
+        <div class="text-2xl font-black text-textPrimary leading-none mb-1">{{ summary?.lockedCount || 0 }}</div>
+        <div class="text-[9px] font-black text-textSecondary uppercase tracking-widest">Locked Accounts</div>
+      </div>
+    </div>
+    <!-- Active Sessions -->
+    <div class="bg-surface border border-border p-5 rounded-3xl shadow-premium flex gap-4 items-center">
+      <div class="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <lucide-icon [img]="icons.Users" class="w-6 h-6"></lucide-icon>
+      </div>
+      <div>
+        <div class="text-2xl font-black text-textPrimary leading-none mb-1">{{ summary?.activeSessions || 0 }}</div>
+        <div class="text-[9px] font-black text-textSecondary uppercase tracking-widest">Active Sessions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Primary Dashboard Layout Panels -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    
+    <!-- LEFT & CENTER: Active Sessions list -->
+    <div class="bg-surface border border-border rounded-3xl shadow-premium lg:col-span-2 flex flex-col overflow-hidden">
+      <div class="px-6 py-5 border-b border-border bg-background/50 flex justify-between items-center">
+        <div>
+          <h3 class="text-lg font-black text-textPrimary tracking-tight">Active User Sessions Directory</h3>
+          <p class="text-xs text-textSecondary font-semibold">Live connected client endpoints. Terminate unauthorized sessions.</p>
+        </div>
+        <span class="px-2.5 py-1 bg-primary/10 text-primary text-[10px] font-black uppercase tracking-wider rounded-lg border border-primary/20">
+          {{ activeSessions.length }} sessions
+        </span>
+      </div>
+
+      <!-- Sessions List Scroll -->
+      <div class="p-6 divide-y divide-border overflow-y-auto max-h-[50vh] custom-scroll">
+        <div *ngFor="let ses of activeSessions" class="flex flex-col sm:flex-row sm:items-center justify-between py-4 first:pt-0 last:pb-0 gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-accent text-white flex items-center justify-center font-black text-sm shrink-0">
+              {{ (ses.user?.name || ses.user?.username || '?')[0] }}
+            </div>
+            <div>
+              <div class="text-xs font-black text-textPrimary">
+                {{ ses.user?.name || 'Unknown' }} 
+                <span class="text-textSecondary font-medium">&#64;{{ ses.user?.username }}</span>
+              </div>
+              <div class="text-[10px] text-textSecondary font-semibold mt-1">
+                OS: {{ ses.operatingSystem }} · Browser: {{ ses.browser }}
+              </div>
+              <div class="text-[10px] text-textSecondary font-semibold">
+                IP: {{ ses.ipAddress }} · Active: {{ getTimeAgo(ses.lastActiveTime) }}
+              </div>
+            </div>
+          </div>
+          
+          <button *appCan="'user.revoke_sessions'" (click)="revokeSession(ses.sid, ses.user?.username)" 
+                  class="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all hover-scale self-start sm:self-center shrink-0">
+            Terminate Session
+          </button>
+        </div>
+        
+        <div *ngIf="!activeSessions.length" class="py-12 text-center text-textSecondary">
+          <lucide-icon [img]="icons.Users" class="w-12 h-12 text-border mx-auto mb-3"></lucide-icon>
+          <p class="font-bold text-sm">No active user sessions found.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Locked Accounts & Alerts feed -->
+    <div class="space-y-6">
+      
+      <!-- Locked accounts card -->
+      <div class="bg-surface border border-border rounded-3xl shadow-premium flex flex-col overflow-hidden">
+        <div class="px-6 py-5 border-b border-border bg-background/50">
+          <h3 class="text-lg font-black text-textPrimary tracking-tight">Accounts Lockout Queue</h3>
+          <p class="text-xs text-textSecondary font-semibold">Users locked out due to consecutive login failures.</p>
+        </div>
+
+        <div class="p-6 space-y-4 max-h-[30vh] overflow-y-auto custom-scroll">
+          <div *ngFor="let user of lockedUsers" class="flex justify-between items-center gap-3 p-3 bg-background border border-border rounded-2xl">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-textPrimary truncate">&#64;{{ user.username }}</div>
+              <div class="text-[10px] text-textSecondary font-bold mt-1">Locked until: {{ user.lockedUntil | date:'shortTime' }}</div>
+            </div>
+            <button *appCan="'user.update'" (click)="unlockUser(user)" class="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500 text-emerald-500 hover:text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all hover-scale shrink-0">
+              Unlock
+            </button>
+          </div>
+
+          <div *ngIf="!lockedUsers.length" class="py-6 text-center text-textSecondary">
+            <lucide-icon [img]="icons.Unlock" class="w-8 h-8 text-border mx-auto mb-2"></lucide-icon>
+            <p class="text-xs font-semibold">No accounts are currently locked.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent high-risk alerts -->
+      <div class="bg-surface border border-border rounded-3xl shadow-premium flex flex-col overflow-hidden">
+        <div class="px-6 py-5 border-b border-border bg-background/50 flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-black text-textPrimary tracking-tight">Recent Security Incidents</h3>
+            <p class="text-xs text-textSecondary font-semibold">High-severity access violations.</p>
+          </div>
+          <lucide-icon [img]="icons.ShieldAlert" class="w-5 h-5 text-red-500 animate-pulse"></lucide-icon>
+        </div>
+
+        <div class="p-6 space-y-4 max-h-[35vh] overflow-y-auto custom-scroll divide-y divide-border">
+          <div *ngFor="let alert of summary?.recentAlerts" class="pt-3.5 first:pt-0 space-y-2">
+            <div class="flex justify-between items-start gap-3">
+              <span class="px-2 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-md border" [ngClass]="getAlertSeverityClass(alert.severity)">
+                {{ alert.severity }}
+              </span>
+              <span class="text-[9px] text-textSecondary font-medium">{{ getTimeAgo(alert.timestamp) }}</span>
+            </div>
+            <p class="text-xs font-bold text-textPrimary leading-snug">{{ alert.description }}</p>
+            <div class="text-[10px] text-textSecondary font-semibold flex justify-between items-center">
+              <span>Actor: {{ alert.actorName }}</span>
+              <span>IP: {{ alert.ipAddress }}</span>
+            </div>
+          </div>
+
+          <div *ngIf="!summary?.recentAlerts?.length" class="py-6 text-center text-textSecondary">
+            <lucide-icon [img]="icons.CheckCircle" class="w-8 h-8 text-border mx-auto mb-2"></lucide-icon>
+            <p class="text-xs font-semibold">No critical incidents registered.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>

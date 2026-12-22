@@ -9,7 +9,7 @@
     </div>
 
     <div class="flex items-center gap-3 w-full lg:w-auto">
-      <button class="flex-1 lg:flex-none premium-gradient text-white px-6 py-3 rounded-2xl text-sm font-bold transition-all shadow-premium flex items-center justify-center gap-2 hover-scale" (click)="addInvoice()">
+      <button *appCan="'invoice.create'" class="flex-1 lg:flex-none premium-gradient text-white px-6 py-3 rounded-2xl text-sm font-bold transition-all shadow-premium flex items-center justify-center gap-2 hover-scale" (click)="addInvoice()">
         <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon> New Invoice
       </button>
       <button class="flex-1 lg:flex-none bg-surface border border-border text-textPrimary hover:bg-primary/10 px-6 py-3 rounded-2xl text-sm font-bold transition-all shadow-soft flex items-center justify-center gap-2 hover-scale" (click)="generateGSTReport()">
@@ -204,13 +204,13 @@
               <td class="px-8 py-6 text-right" (click)="$event.stopPropagation()">
                 <div class="flex items-center justify-end gap-3">
                   <ng-container *ngIf="!inv.isEditing">
-                    <button (click)="editInvoice(inv)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale" title="Edit Invoice inline">
+                    <button *appCan="'invoice.update'" (click)="editInvoice(inv)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale" title="Edit Invoice inline">
                       <lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon>
                     </button>
                     <button (click)="printFormalInvoice(inv)" class="p-3 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-xl transition-all shadow-sm" title="Generate PDF Report">
                       <lucide-icon [name]="icons.FileText" class="w-5 h-5"></lucide-icon>
                     </button>
-                    <button (click)="deleteInvoice(inv._id)" class="p-3 bg-danger-color/10 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-sm">
+                    <button *appCan="'invoice.delete'" (click)="deleteInvoice(inv._id)" class="p-3 bg-danger-color/10 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-sm">
                       <lucide-icon [name]="icons.Trash2" class="w-5 h-5"></lucide-icon>
                     </button>
                   </ng-container>
@@ -226,32 +226,41 @@
               </td>
             </tr>
             <!-- Desktop Products Expand -->
-            <tr *ngIf="inv.showProducts" class="bg-primary/5">
-              <td colspan="5" class="px-16 py-8">
-                <div class="premium-card glass !bg-white/50 animate-slide-down">
-                  <h4 class="text-xs font-black text-textSecondary uppercase tracking-widest mb-4">Itemized Breakdown</h4>
-                  <table class="w-full" *ngIf="inv.products && inv.products.length > 0; else noProducts">
-                    <thead class="text-textSecondary border-b border-border/50">
-                      <tr>
-                        <th class="py-3 text-left">Product Name</th>
-                        <th class="py-3 text-center">Quantity</th>
-                        <th class="py-3 text-right">Unit Rate</th>
-                        <th class="py-3 text-right">Tax (%)</th>
-                        <th class="py-3 text-right font-black">Net Total</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border/30">
-                      <tr *ngFor="let p of inv.products" class="text-sm font-medium">
-                        <td class="py-3 text-textPrimary">{{ p.itemName || 'Unnamed item' }}</td>
-                        <td class="py-3 text-center text-textSecondary">{{ p.qty || 0 }}</td>
-                        <td class="py-3 text-right text-textSecondary">{{ (p.rate || 0) | currency:'INR' }}</td>
-                        <td class="py-3 text-right text-textSecondary">{{ p.gst || 0 }}%</td>
-                        <td class="py-3 text-right font-black text-textPrimary">
-                          {{ (((p.qty || 0) * (p.rate || 0)) + ((p.qty || 0) * (p.rate || 0) * (p.gst || 0) / 100)) | currency:'INR' }}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+            <tr *ngIf="inv.showProducts" class="expanded-items-row">
+              <td colspan="5" class="expanded-items-cell px-4 sm:px-6 py-4">
+                <div class="expanded-items-card bg-surface border border-border rounded-2xl p-4 sm:p-5 animate-slide-down">
+                  <h4 class="text-xs font-black text-textSecondary uppercase tracking-widest mb-3">Itemized Breakdown</h4>
+                  <div class="overflow-x-auto" *ngIf="inv.products && inv.products.length > 0; else noProducts">
+                    <table class="expanded-items-table w-full">
+                      <colgroup>
+                        <col style="width: 44%" />
+                        <col style="width: 11%" />
+                        <col style="width: 16%" />
+                        <col style="width: 11%" />
+                        <col style="width: 18%" />
+                      </colgroup>
+                      <thead>
+                        <tr class="text-textSecondary border-b border-border">
+                          <th class="text-left">Product Name</th>
+                          <th class="text-center">Quantity</th>
+                          <th class="text-right">Unit Rate</th>
+                          <th class="text-right">Tax (%)</th>
+                          <th class="text-right font-black">Net Total</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-border/50">
+                        <tr *ngFor="let p of inv.products" class="text-sm font-medium">
+                          <td class="text-left text-textPrimary item-name-cell">{{ p.itemName || 'Unnamed item' }}</td>
+                          <td class="text-center text-textSecondary tabular-nums">{{ p.qty || 0 }}</td>
+                          <td class="text-right text-textSecondary tabular-nums">{{ (p.rate || 0) | currency:'INR' }}</td>
+                          <td class="text-right text-textSecondary tabular-nums">{{ p.gst || 0 }}%</td>
+                          <td class="text-right font-black text-textPrimary tabular-nums">
+                            {{ (((p.qty || 0) * (p.rate || 0)) + ((p.qty || 0) * (p.rate || 0) * (p.gst || 0) / 100)) | currency:'INR' }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <ng-template #noProducts>
                     <p class="text-xs font-medium text-textSecondary italic py-4">No line items recorded for this invoice.</p>
                   </ng-template>
@@ -357,7 +366,7 @@
           </div>
           <div class="flex gap-2">
             <ng-container *ngIf="!inv.isEditing">
-              <button (click)="editInvoice(inv)" class="p-4 bg-surface border border-border text-textSecondary rounded-2xl shadow-soft hover-scale" title="Edit"><lucide-icon [name]="icons.Edit2" class="w-6 h-6"></lucide-icon></button>
+              <button *appCan="'invoice.update'" (click)="editInvoice(inv)" class="p-4 bg-surface border border-border text-textSecondary rounded-2xl shadow-soft hover-scale" title="Edit"><lucide-icon [name]="icons.Edit2" class="w-6 h-6"></lucide-icon></button>
               <button (click)="printFormalInvoice(inv)" class="p-4 bg-primary text-white rounded-2xl shadow-premium hover-scale"><lucide-icon [name]="icons.FileText" class="w-6 h-6"></lucide-icon></button>
               <button (click)="inv.showProducts = !inv.showProducts" class="p-4 bg-surface border border-border text-textSecondary rounded-2xl shadow-soft hover-scale"><lucide-icon [name]="inv.showProducts ? icons.ChevronUp : icons.ChevronDown" class="w-6 h-6"></lucide-icon></button>
             </ng-container>
@@ -385,7 +394,7 @@
           <ng-template #noProductsMobile>
             <p class="text-xs font-medium text-textSecondary italic">No line items recorded for this invoice.</p>
           </ng-template>
-          <button (click)="deleteInvoice(inv._id)" class="w-full py-3 bg-danger-color/5 text-danger-color text-xs font-black rounded-2xl border border-danger-color/10 flex items-center justify-center gap-2 mt-4"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon> Remove Permanent Record</button>
+          <button *appCan="'invoice.delete'" (click)="deleteInvoice(inv._id)" class="w-full py-3 bg-danger-color/5 text-danger-color text-xs font-black rounded-2xl border border-danger-color/10 flex items-center justify-center gap-2 mt-4"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon> Remove Permanent Record</button>
         </div>
       </div>
     </div>

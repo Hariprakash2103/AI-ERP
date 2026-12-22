@@ -25,20 +25,29 @@
       <button class="btn primary" (click)="addSupplier()">Save Supplier</button>
     </div>
 
-    <!-- Purchase Form -->
-    <div class="form-group">
-      <label>Supplier:</label>
-      <select [(ngModel)]="purchase.supplierId">
-        <option *ngFor="let s of suppliers" [value]="s._id">{{s.name}}</option>
-      </select>
-    </div>
+    <!-- Purchase Info Grid -->
+    <div class="purchase-info-grid">
+      <div class="form-group">
+        <label>Supplier:</label>
+        <select [(ngModel)]="purchase.supplierId">
+          <option value="" disabled selected>Select Supplier</option>
+          <option *ngFor="let s of suppliers" [value]="s._id">{{s.name}}</option>
+        </select>
+      </div>
 
-    <div class="form-group">
-      <label>Invoice Date:</label>
-      <input type="date" [(ngModel)]="purchase.invoiceDate">
+      <div class="form-group">
+        <label>Supplier Bill / Invoice #:</label>
+        <input type="text" [(ngModel)]="purchase.invoiceNumber" placeholder="e.g. INV-2024-001 (auto-generates if empty)">
+      </div>
+
+      <div class="form-group">
+        <label>Invoice Date:</label>
+        <input type="date" [(ngModel)]="purchase.invoiceDate">
+      </div>
     </div>
 
     <!-- Products -->
+    <h3 class="section-title">📦 Purchased Items</h3>
     <div class="products-wrapper" *ngFor="let p of purchase.products; let i = index">
       <div class="product-row">
 
@@ -68,21 +77,104 @@
 
         <div class="form-group">
           <label>Quantity:</label>
-          <input type="number" [(ngModel)]="p.qty" placeholder="Quantity">
+          <input type="number" min="1" [(ngModel)]="p.qty" (input)="onDiscountChange()" placeholder="Quantity">
         </div>
         <div class="form-group">
-          <label>Purchase Price:</label>
-          <input type="number" [(ngModel)]="p.purchasePrice" placeholder="Purchase Price">
+          <label>Purchase Price (₹):</label>
+          <input type="number" min="0" [(ngModel)]="p.purchasePrice" (input)="onDiscountChange()" placeholder="Purchase Price">
         </div>
         <div class="form-group">
-          <label>Sell Price:</label>
-          <input type="number" [(ngModel)]="p.sellPrice" placeholder="Sell Price">
+          <label>Sell Price (₹):</label>
+          <input type="number" min="0" [(ngModel)]="p.sellPrice" placeholder="Sell Price">
         </div>
         <button class="btn secondary remove-btn" (click)="removeProduct(i)">Remove</button>
       </div>
     </div>
 
-    <button class="btn secondary add-btn" (click)="addProduct()">Add Product</button>
+    <button class="btn secondary add-btn" (click)="addProduct()">+ Add Product</button>
+
+    <!-- Payment & Accounting Section -->
+    <div class="payment-accounting-section">
+      <h3 class="section-title">💳 Payment & Accounting Details</h3>
+
+      <!-- Financial Calculation Bar -->
+      <div class="accounting-summary-cards">
+        <div class="summary-pill">
+          <span class="pill-label">Total Purchase</span>
+          <span class="pill-val">₹{{ getTotalPurchaseValue() | number:'1.2-2' }}</span>
+        </div>
+        <div class="summary-pill">
+          <span class="pill-label">Discount</span>
+          <span class="pill-val text-disc">-₹{{ purchase.discount || 0 | number:'1.2-2' }}</span>
+        </div>
+        <div class="summary-pill">
+          <span class="pill-label">Net Payable</span>
+          <span class="pill-val text-net">₹{{ getNetPayable() | number:'1.2-2' }}</span>
+        </div>
+        <div class="summary-pill">
+          <span class="pill-label">Paid Amount</span>
+          <span class="pill-val text-paid">₹{{ purchase.paidAmount || 0 | number:'1.2-2' }}</span>
+        </div>
+        <div class="summary-pill">
+          <span class="pill-label">Balance Due</span>
+          <span class="pill-val" [class.text-due]="getBalanceDue() > 0">₹{{ getBalanceDue() | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <div class="payment-inputs-grid">
+        <div class="form-group">
+          <label>Payment Status:</label>
+          <select [(ngModel)]="purchase.paymentStatus" (change)="onPaymentStatusChange()" class="status-select-input">
+            <option value="Pending">Pending / Unpaid</option>
+            <option value="Paid">Paid in Full</option>
+            <option value="Partial">Partial Payment</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Discount Received (₹):</label>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            [(ngModel)]="purchase.discount"
+            (input)="onDiscountChange()"
+            placeholder="0.00" />
+        </div>
+
+        <div class="form-group">
+          <label>Paid Amount (₹):</label>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            [(ngModel)]="purchase.paidAmount"
+            (input)="onPaidAmountChange()"
+            [disabled]="purchase.paymentStatus === 'Pending'"
+            placeholder="0.00" />
+        </div>
+
+        <div class="form-group">
+          <label>Payment Method:</label>
+          <select [(ngModel)]="purchase.paymentMethod">
+            <option value="Cash">Cash</option>
+            <option value="UPI / GPay">UPI / GPay / PhonePe</option>
+            <option value="Bank Transfer">Bank Transfer / NEFT</option>
+            <option value="Cheque">Cheque</option>
+            <option value="Credit">Credit (Outstanding)</option>
+          </select>
+        </div>
+
+        <div class="form-group full-row">
+          <label>Notes / Remarks:</label>
+          <textarea
+            [(ngModel)]="purchase.notes"
+            rows="2"
+            placeholder="Enter payment reference, bill terms, or other ledger remarks..."></textarea>
+        </div>
+      </div>
+    </div>
+
     <button class="btn primary save-btn" (click)="save()">Save Purchase</button>
 
   </div>

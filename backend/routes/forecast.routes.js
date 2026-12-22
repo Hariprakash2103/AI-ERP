@@ -8,10 +8,11 @@ const ForecastEvaluation = require('../models/forecastEvaluation.model');
 const ForecastModelState = require('../models/forecastModelState.model');
 const { extractProductDatasets } = require('../services/ai/dataExtractor.service');
 const { trainAndEvaluateModels, generateForecasts } = require('../services/ai/forecast.service');
+const { getClientIp } = require('../utils/clientIp');
 
 function getReqMeta(req) {
   return {
-    ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress,
+    ipAddress: getClientIp(req),
     userAgent: req.headers['user-agent']
   };
 }
@@ -20,8 +21,9 @@ function getReqMeta(req) {
 router.get('/', auth, authorizePermission('forecast.view'), async (req, res) => {
   try {
     const granularity = req.query.granularity === 'MONTHLY' ? 'MONTHLY' : 'WEEKLY';
-    const [forecasts, modelState, extracted] = await Promise.all([
+    const [forecasts, evaluations, modelState, extracted] = await Promise.all([
       Forecast.find({}).populate('productId', 'itemName category code qty reservedQty minQty rate purchasePrice unit leadTimeDays').sort({ generatedAt: -1 }).lean(),
+      ForecastEvaluation.find({}).lean(),
       ForecastModelState.findOne({ key: 'RANDOM_FOREST_DEMAND' }).select('-serializedModel').lean(),
       extractProductDatasets({ granularity })
     ]);
@@ -34,8 +36,18 @@ router.get('/', auth, authorizePermission('forecast.view'), async (req, res) => 
       }
     }
 
+    const evalByProduct = new Map();
+    for (const ev of evaluations) {
+      if (!ev.productId) continue;
+      const pid = String(ev.productId);
+      if (!evalByProduct.has(pid)) evalByProduct.set(pid, []);
+      evalByProduct.get(pid).push(ev);
+    }
+
     const items = extracted.datasets.map(ds => {
       const saved = latestByProduct.get(ds.productId) || null;
+      const prodEvals = evalByProduct.get(ds.productId) || [];
+      const winnerEval = prodEvals.find(e => e.isWinner) || null;
       return {
         productId: ds.productId,
         itemName: ds.product.itemName,
@@ -54,6 +66,15 @@ router.get('/', auth, authorizePermission('forecast.view'), async (req, res) => 
         nonZeroPeriods: ds.nonZeroPeriods,
         totalSold: ds.totalSold,
         averageHistoricalDemand: ds.averageDemand,
+        dataQuality: ds.dataQuality || null,
+        bestEvaluation: winnerEval ? {
+          modelName: winnerEval.modelName,
+          mae: winnerEval.mae,
+          rmse: winnerEval.rmse,
+          wape: winnerEval.wape,
+          smape: winnerEval.smape,
+          sampleCount: winnerEval.sampleCount
+        } : null,
         historicalSeries: ds.periods.map(p => ({ period: p.key, qty: p.qty })),
         forecast: saved ? {
           _id: saved._id,
@@ -74,6 +95,7 @@ router.get('/', auth, authorizePermission('forecast.view'), async (req, res) => 
     res.json({
       granularity,
       modelState: modelState || null,
+      dataQualitySummary: extracted.summary || null,
       items
     });
   } catch (err) {
@@ -162,14 +184,19 @@ router.post('/train', auth, authorizePermission('forecast.train'), async (req, r
     });
   } catch (err) {
     console.error('[Forecast API] POST /train error:', err);
-    res.status(500).json({ error: err.message });
+    const code = err.statusCode || 500;
+    res.status(code).json({ error: err.message });
   }
 });
 
 // POST /api/forecast/generate — Generate forecasts from stored model or baseline fallback
 router.post('/generate', auth, authorizePermission('forecast.run'), async (req, res) => {
   try {
-    const horizonDays = Math.max(1, Math.min(365, Number(req.body?.horizonDays || 30)));
+    const rawHorizon = Number(req.body?.horizonDays ?? 30);
+    if (!Number.isFinite(rawHorizon) || rawHorizon < 1 || rawHorizon > 365) {
+      return res.status(400).json({ error: 'horizonDays must be a number between 1 and 365.' });
+    }
+    const horizonDays = Math.round(rawHorizon);
     const granularity = req.body?.granularity === 'MONTHLY' ? 'MONTHLY' : 'WEEKLY';
 
     const generated = await generateForecasts({

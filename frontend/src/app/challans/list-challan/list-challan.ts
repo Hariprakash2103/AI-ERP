@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { ChallanService } from '../challan';
+import { BusinessSettingsService } from '../../services/business-settings.service';
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -25,7 +26,11 @@ export class ChallanListComponent implements OnInit {
   search = '';
   loading = false;
 
-  constructor(private svc: ChallanService, private router: Router) {}
+  constructor(
+    private svc: ChallanService,
+    private router: Router,
+    private businessSettings: BusinessSettingsService
+  ) {}
 
   ngOnInit(): void {
     this.load();
@@ -72,19 +77,40 @@ export class ChallanListComponent implements OnInit {
   }
 
   // === PDF Download ===
-  download(c: any) {
+  async download(c: any) {
+    const biz = this.businessSettings.settings();
+    const logoDataUrl = await this.businessSettings.loadLogoAsDataUrl();
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
 
     // Header
+    if (logoDataUrl) {
+      try {
+        doc.addImage(logoDataUrl, 'PNG', 14, 10, 18, 16);
+      } catch (e) {
+        console.warn('Challan logo render failed:', e);
+      }
+    }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.text('DELIVERY CHALLAN', pageWidth / 2, 20, { align: 'center' });
+    doc.setFontSize(14);
+    doc.text(biz.businessName.toUpperCase(), pageWidth / 2, 16, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    if (biz.address) {
+      doc.text(biz.address, pageWidth / 2, 21, { align: 'center' });
+    }
+    const meta = [biz.gstin ? `GSTIN: ${biz.gstin}` : '', biz.phone ? `Phone: ${biz.phone}` : ''].filter(Boolean).join('  |  ');
+    if (meta) {
+      doc.text(meta, pageWidth / 2, 25.5, { align: 'center' });
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.text('DELIVERY CHALLAN', pageWidth / 2, 34, { align: 'center' });
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Challan No: ${c.challanNo || c._id}`, 14, 30);
-    doc.text(`Date: ${new Date(c.date).toLocaleDateString('en-IN')}`, pageWidth - 14, 30, { align: 'right' });
+    doc.text(`Challan No: ${c.challanNo || c._id}`, 14, 41);
+    doc.text(`Date: ${new Date(c.date).toLocaleDateString('en-IN')}`, pageWidth - 14, 41, { align: 'right' });
 
     // Items Table
     const body = (c.items || []).map((it: any, idx: number) => [
@@ -94,7 +120,7 @@ export class ChallanListComponent implements OnInit {
     ]);
 
     autoTable(doc, {
-  startY: 40,
+  startY: 47,
   head: [['S.No', 'Item Description', 'Quantity']],
   body,
   theme: 'grid',

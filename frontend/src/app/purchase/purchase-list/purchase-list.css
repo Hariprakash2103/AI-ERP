@@ -527,3 +527,105 @@ table input::placeholder,
 table textarea::placeholder {
     color: var(--color-text-secondary);
 }
+
+
+.invoice-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  background: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+.highlighted-purchase {
+  background: rgba(99, 102, 241, 0.12) !important;
+  box-shadow: inset 4px 0 0 #6366f1;
+  animation: pulseHighlight 2s ease infinite alternate;
+}
+
+@keyframes pulseHighlight {
+  from { background: rgba(99, 102, 241, 0.12); }
+  to { background: rgba(99, 102, 241, 0.22); }
+}
+
+
+/* ==========================================
+   INLINE PAYMENT EDIT & SUMMARY
+========================================== */
+.payment-edit-row {
+  background: #f1f5f9 !important;
+}
+
+.edit-payment-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 16px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.edit-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.edit-field input,
+.edit-field select {
+  height: 36px;
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.edit-field.full-notes {
+  flex: 1;
+  min-width: 220px;
+}
+
+.expanded-payment-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  align-items: center;
+}
+
+.summary-chip {
+  display: inline-flex;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.summary-chip .label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.summary-chip .val {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.summary-chip .paid-text { color: #10b981; }
+.summary-chip .due-text { color: #ef4444; }
+.notes-chip { border-left: 2px solid #cbd5e1; padding-left: 10px; font-style: italic; }

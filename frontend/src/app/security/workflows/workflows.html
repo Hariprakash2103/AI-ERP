@@ -1,0 +1,201 @@
+<div class="workflow-root p-6 space-y-6">
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+      <h1 class="text-3xl font-black text-textPrimary tracking-tight">Manager Approvals Queue</h1>
+      <p class="text-sm text-textSecondary font-medium">Approve invoice cancellations, stock modifications, and view workflow history logs.</p>
+    </div>
+    <button *appCan="'inventory.adjust'" (click)="openAdjustmentModal()" class="flex items-center gap-2 px-5 py-3.5 bg-primary text-white text-sm font-black rounded-2xl shadow-premium hover-scale transition-all">
+      <lucide-icon [img]="icons.Plus" class="w-4 h-4"></lucide-icon>
+      Request Stock Adjustment
+    </button>
+  </div>
+
+  <!-- Tabs Navigation -->
+  <div class="border-b border-border flex gap-4 select-none">
+    <button (click)="setTab('PENDING')" 
+            [class.border-primary]="currentTab === 'PENDING'"
+            [class.text-primary]="currentTab === 'PENDING'"
+            class="pb-3 border-b-2 border-transparent text-sm font-black uppercase tracking-wider transition-all">
+      Pending Requests
+    </button>
+    <button (click)="setTab('HISTORY')" 
+            [class.border-primary]="currentTab === 'HISTORY'"
+            [class.text-primary]="currentTab === 'HISTORY'"
+            class="pb-3 border-b-2 border-transparent text-sm font-black uppercase tracking-wider transition-all">
+      Approvals History
+    </button>
+  </div>
+
+  <!-- Workflows List Grid -->
+  <div class="space-y-4" [class.loading-shimmer]="loading">
+    <div *ngFor="let wf of filteredWorkflows" class="bg-surface border border-border rounded-3xl p-6 shadow-premium hover-scale flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+      
+      <!-- Left side: Details -->
+      <div class="flex items-start gap-4 flex-1">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
+             [ngClass]="wf.type === 'INVOICE_CANCELLATION' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'">
+          <lucide-icon [img]="wf.type === 'INVOICE_CANCELLATION' ? icons.FileText : icons.ShoppingBag" class="w-6 h-6"></lucide-icon>
+        </div>
+        
+        <div class="space-y-2 flex-1">
+          <div class="flex flex-wrap gap-2 items-center">
+            <h3 class="text-base font-black text-textPrimary leading-none">
+              {{ wf.type === 'INVOICE_CANCELLATION' ? 'Invoice Cancellation' : 'Stock Qty Adjustment' }}
+            </h3>
+            <span class="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider rounded-lg border" [ngClass]="getStatusBadgeClass(wf.status)">
+              {{ wf.status }}
+            </span>
+          </div>
+
+          <!-- Business specifications based on request type -->
+          <div *ngIf="wf.type === 'INVOICE_CANCELLATION'" class="text-xs font-bold text-textPrimary leading-relaxed">
+            Invoice: <span class="text-primary font-black">#{{ wf.details?.invoiceId?.substring(18) || 'N/A' }}</span>
+          </div>
+          <div *ngIf="wf.type === 'STOCK_ADJUSTMENT'" class="text-xs font-bold text-textPrimary leading-relaxed">
+            Product: <span class="text-primary font-black">{{ wf.details?.productId || 'Unknown Item' }}</span> 
+            · Proposed Stock Qty: <span class="text-accent font-black">{{ wf.details?.newQty }} units</span>
+          </div>
+
+          <div class="p-3 border border-border/80 bg-background/50 rounded-2xl text-xs font-semibold text-textSecondary italic">
+            "{{ wf.reason }}"
+          </div>
+
+          <!-- Metadata info -->
+          <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-[10px] text-textSecondary font-bold">
+            <span class="flex items-center gap-1"><lucide-icon [img]="icons.User" class="w-3.5 h-3.5"></lucide-icon> By: {{ wf.requestedBy?.name || wf.requestedBy?.username }}</span>
+            <span class="flex items-center gap-1"><lucide-icon [img]="icons.Clock" class="w-3.5 h-3.5"></lucide-icon> Submitted: {{ wf.createdAt | date:'medium' }}</span>
+          </div>
+
+          <!-- Approval/Rejection details (History logs) -->
+          <div *ngIf="wf.status !== 'PENDING' && wf.history?.length > 1" class="border-t border-border/40 pt-2.5 mt-2 space-y-1.5">
+            <div *ngFor="let hist of wf.history" class="text-[10px] text-textSecondary font-semibold">
+              <span class="font-black text-textPrimary" [ngClass]="hist.status === 'APPROVED' ? 'text-emerald-400' : 'text-red-400'">
+                [{{ hist.status }}]
+              </span>
+              · {{ hist.comment }} ({{ hist.createdAt | date:'shortTime' }})
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right side: Control buttons -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto border-t border-border/40 md:border-0 pt-4 md:pt-0">
+        
+        <!-- Pending Approval Actions -->
+        <ng-container *ngIf="wf.status === 'PENDING'">
+          
+          <!-- Warning for self-approval block -->
+          <div *ngIf="wf.requestedBy?._id === currentUserId" class="flex items-center gap-1.5 px-3 py-2 bg-yellow-500/10 text-yellow-500 rounded-xl text-[10px] font-bold border border-yellow-500/20">
+            <lucide-icon [img]="icons.AlertTriangle" class="w-4 h-4"></lucide-icon>
+            Self-Approval Blocked
+          </div>
+
+          <button *ngIf="canUserApprove(wf)" (click)="openCommentModal(wf._id, 'APPROVE')" 
+                  class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4.5 py-2.5 bg-emerald-500 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-premium shadow-emerald-500/20 hover-scale transition-all">
+            <lucide-icon [img]="icons.Check" class="w-3.5 h-3.5"></lucide-icon>
+            Approve
+          </button>
+          <button *ngIf="canUserApprove(wf)" (click)="openCommentModal(wf._id, 'REJECT')" 
+                  class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4.5 py-2.5 bg-red-500 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-premium shadow-red-500/20 hover-scale transition-all">
+            <lucide-icon [img]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
+            Reject
+          </button>
+
+          <!-- Cancel request options (Only for original requester) -->
+          <button *ngIf="wf.requestedBy?._id === currentUserId" (click)="cancelWorkflow(wf._id)" 
+                  class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4.5 py-2.5 border border-border text-xs font-black uppercase tracking-wider rounded-xl hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 transition-all">
+            <lucide-icon [img]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
+            Cancel Request
+          </button>
+        </ng-container>
+
+        <!-- Archived State -->
+        <ng-container *ngIf="wf.status !== 'PENDING'">
+          <div class="text-[10px] text-textSecondary font-bold text-center px-4 py-2 bg-background border border-border rounded-xl">
+            Workflow Completed
+          </div>
+        </ng-container>
+
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!filteredWorkflows.length && !loading" class="bg-surface border border-border rounded-3xl p-12 text-center text-textSecondary">
+      <lucide-icon [img]="icons.CheckSquare" class="w-12 h-12 mx-auto text-border mb-3"></lucide-icon>
+      <p class="font-bold text-sm">No workflow approvals found in this list.</p>
+    </div>
+  </div>
+
+  <!-- STOCK ADJUSTMENT CREATION MODAL -->
+  <div *ngIf="showAdjustmentModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="showAdjustmentModal = false"></div>
+    
+    <div class="relative bg-surface border border-border w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-scale-in p-6 space-y-6">
+      <div>
+        <h3 class="text-xl font-black text-textPrimary tracking-tight">Request Stock Qty Adjustment</h3>
+        <p class="text-xs text-textSecondary font-semibold">Submit a manual inventory level override to managers for approval.</p>
+      </div>
+
+      <div class="space-y-4">
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Select Product</label>
+          <select [(ngModel)]="selectedProductId" 
+                  class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+            <option value="">Choose item...</option>
+            <option *ngFor="let p of products" [value]="p._id">{{ p.itemName }} (Current Stock: {{ p.qty }} units)</option>
+          </select>
+        </div>
+        
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Proposed Stock Quantity</label>
+          <input type="number" [(ngModel)]="newQty" min="0" placeholder="0" 
+                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+        </div>
+
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Adjustment Reason</label>
+          <textarea [(ngModel)]="adjustmentReason" placeholder="Explain physical stock discrepancy..." rows="3"
+                    class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <button (click)="showAdjustmentModal = false" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
+        <button (click)="submitAdjustmentRequest()" [disabled]="!selectedProductId || newQty < 0 || !adjustmentReason"
+                class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
+          Request Adjustment
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANAGER DECISION ACTION COMMENTS MODAL -->
+  <div *ngIf="commentModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="closeCommentModal()"></div>
+    
+    <div class="relative bg-surface border border-border w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-scale-in p-6 space-y-6">
+      <div>
+        <h3 class="text-xl font-black text-textPrimary tracking-tight">
+          {{ commentModal.action === 'APPROVE' ? 'Approve Request' : 'Reject Request' }}
+        </h3>
+        <p class="text-xs text-textSecondary font-semibold">Provide feedback details for this access log.</p>
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Decision Comment</label>
+        <textarea [(ngModel)]="commentModal.comment" placeholder="Optional. Write review details..." rows="3"
+                  class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
+      </div>
+
+      <div class="flex gap-4">
+        <button (click)="closeCommentModal()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
+        <button (click)="submitAction()" 
+                [ngClass]="commentModal.action === 'APPROVE' ? 'bg-emerald-500 shadow-emerald-500/30' : 'bg-red-500 shadow-red-500/30'"
+                class="flex-1 py-3 text-white text-sm font-black rounded-2xl shadow-premium hover-scale transition-all">
+          Confirm Decision
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

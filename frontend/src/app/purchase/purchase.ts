@@ -22,10 +22,14 @@ export class PurchaseService {
   }
   
   updatePurchase(id: string, purchase: any) {
-  return this.http.put(`${this.baseUrl}/${id}`, purchase, this.getHeaders());
-}
+    return this.http.put(`${this.baseUrl}/${id}`, purchase, this.getHeaders());
+  }
 
-deletePurchase(id: string) {
+  updatePayment(id: string, paymentData: any) {
+    return this.http.patch(`${this.baseUrl}/${id}/payment`, paymentData, this.getHeaders());
+  }
+
+  deletePurchase(id: string) {
   return this.http.delete(`${this.baseUrl}/${id}`, this.getHeaders());
 }
 

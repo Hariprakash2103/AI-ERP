@@ -2,16 +2,16 @@
 <div class="login-wrapper">
   <div class="login-left">
     <div class="brand">
-      <h1>WIGRO ERP</h1>
-      <p>Smart ERP for Agriculture Business.</p>
+      <h1>{{ businessSettings.softwareName }}</h1>
+      <p>{{ businessSettings.publicBranding().businessName }}</p>
     </div>
-    <img src="assets/logo.png" alt="Tech Image" class="side-img">
+    <img [src]="businessSettings.publicBranding().logoUrl" (error)="businessSettings.onLogoError($event)" [alt]="businessSettings.publicBranding().businessName" class="side-img">
   </div>
 
   <div class="login-right">
     <div class="mobile-logo">
-      <img src="assets/logo.png" alt="Wigro Green Tech">
-      <h2>Wigro Green Tech</h2>
+      <img [src]="businessSettings.publicBranding().logoUrl" (error)="businessSettings.onLogoError($event)" [alt]="businessSettings.publicBranding().businessName">
+      <h2>{{ businessSettings.publicBranding().businessName }}</h2>
     </div>
     <form (ngSubmit)="login()" class="login-form">
       <h2>Welcome Back</h2>
@@ -29,6 +29,6 @@
   </div>
 
   <footer class="login-footer">
-    <p>&copy; {{ currentYear }} Wigro Green Tech &nbsp;|&nbsp; Sri Hari Fertilizers. All rights reserved.</p>
+    <p>&copy; {{ currentYear }} {{ businessSettings.publicBranding().businessName }}. Powered by {{ businessSettings.softwareName }}.</p>
   </footer>
 </div>

@@ -3,6 +3,12 @@ const Purchase = require('../../models/purchase.model');
 const Product = require('../../models/product.model');
 const Supplier = require('../../models/supplier.model');
 
+const CATEGORY_CODE_MAP = {
+  Seed: 0,
+  Fertilizer: 1,
+  Pesticide: 2
+};
+
 /**
  * Normalizes an ObjectId or populated subdocument to a plain string ID.
  */
@@ -80,26 +86,43 @@ function enumeratePeriods(startDate, endDate, granularity = 'WEEKLY') {
 }
 
 /**
- * Extracts chronological sales, purchases, and strictly leakage-free features per product.
- * All features for target period t are computed strictly from data <= periodEnd(t - 1).
+ * Pure, unit-testable builder that deduplicates invoices/POs, excludes cancelled
+ * transactions & incomplete trailing periods from training, and computes strictly
+ * leakage-free features per product.
  */
-async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate = null, productId = null } = {}) {
-  const prodQuery = productId ? { _id: productId } : { status: { $ne: 'INACTIVE' } };
-  const [products, invoices, purchases, suppliers] = await Promise.all([
-    Product.find(prodQuery).lean(),
-    Invoice.find({}).lean(),
-    Purchase.find({}).lean(),
-    Supplier.find({}).lean()
-  ]);
-
+function buildDatasetsFromRecords({
+  products = [],
+  invoices = [],
+  purchases = [],
+  suppliers = [],
+  granularity = 'WEEKLY',
+  referenceEndDate = null,
+  excludeIncompleteTrailingPeriod = true
+} = {}) {
   const supplierMap = new Map(suppliers.map(s => [String(s._id), s]));
 
-  // Only include non-cancelled invoices (status case-insensitive)
-  const validInvoices = invoices.filter(
-    inv => String(inv.status || '').trim().toLowerCase() !== 'cancelled'
-  );
+  // Deduplicate invoices by invoiceNo (or _id) and filter out cancelled invoices
+  const seenInvoiceKeys = new Set();
+  let cancelledInvoicesSkipped = 0;
+  let duplicateInvoicesSkipped = 0;
+  let invalidLinesSkipped = 0;
+  const validInvoices = [];
 
-  // Latest invoice date or today as span upper bound
+  for (const inv of invoices) {
+    const status = String(inv?.status || '').trim().toLowerCase();
+    if (status === 'cancelled') {
+      cancelledInvoicesSkipped++;
+      continue;
+    }
+    const invKey = inv?.invoiceNo ? `NO:${String(inv.invoiceNo).trim().toUpperCase()}` : (inv?._id ? `ID:${String(inv._id)}` : null);
+    if (invKey && seenInvoiceKeys.has(invKey)) {
+      duplicateInvoicesSkipped++;
+      continue;
+    }
+    if (invKey) seenInvoiceKeys.add(invKey);
+    validInvoices.push(inv);
+  }
+
   let maxSaleDate = null;
   for (const inv of validInvoices) {
     const d = new Date(inv.date || inv.createdAt);
@@ -116,9 +139,11 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
     if (isNaN(saleDate.getTime())) continue;
     for (const item of (inv.products || [])) {
       const pid = toId(item.productId);
-      if (!pid) continue;
-      const qty = Number(item.qty || 0);
-      if (qty <= 0) continue;
+      const qty = Number(item.qty);
+      if (!pid || !Number.isFinite(qty) || qty <= 0) {
+        invalidLinesSkipped++;
+        continue;
+      }
       if (!salesByProduct.has(pid)) salesByProduct.set(pid, []);
       salesByProduct.get(pid).push({
         date: saleDate,
@@ -128,21 +153,37 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
     }
   }
 
-  // Group received purchases and pending POs by productId
+  // Group received purchases and deduplicated pending POs (orderStatus === 'ORDERED')
   const purchasesByProduct = new Map();
   const pendingPoQtyByProduct = new Map();
+  const seenPendingPoKeys = new Set();
+  let duplicatePendingPosSkipped = 0;
+
   for (const pur of purchases) {
     const pDate = new Date(pur.invoiceDate || pur.createdAt);
     const oStatus = pur.orderStatus || 'RECEIVED';
+    if (oStatus === 'CANCELLED') continue;
+
+    if (oStatus === 'ORDERED') {
+      const poKey = pur.invoiceNumber
+        ? `${toId(pur.supplierId) || 'NA'}::${String(pur.invoiceNumber).trim().toUpperCase()}`
+        : null;
+      if (poKey && seenPendingPoKeys.has(poKey)) {
+        duplicatePendingPosSkipped++;
+        continue;
+      }
+      if (poKey) seenPendingPoKeys.add(poKey);
+    }
+
     for (const item of (pur.products || [])) {
       const pid = toId(item.productId);
-      if (!pid) continue;
-      const qty = Number(item.qty || 0);
+      const qty = Number(item.qty);
+      if (!pid || !Number.isFinite(qty) || qty <= 0) continue;
+
       if (oStatus === 'ORDERED') {
         pendingPoQtyByProduct.set(pid, (pendingPoQtyByProduct.get(pid) || 0) + qty);
         continue;
       }
-      if (oStatus === 'CANCELLED') continue;
 
       if (!purchasesByProduct.has(pid)) purchasesByProduct.set(pid, []);
       purchasesByProduct.get(pid).push({
@@ -165,7 +206,7 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
     const lastSaleDate = rawSales.length ? rawSales[rawSales.length - 1].date : null;
     const totalSold = rawSales.reduce((s, r) => s + r.qty, 0);
 
-    // Resolve supplier lead time (never fabricate silently)
+    // Resolve supplier lead time honestly (never fabricate silently)
     let leadTimeDays = null;
     let leadTimeSource = 'UNCONFIGURED';
     let resolvedSupplierId = toId(product.preferredSupplierId);
@@ -184,6 +225,16 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
         }
       }
     }
+
+    const baseDataQuality = {
+      cancelledInvoicesSkipped,
+      duplicateInvoicesSkipped,
+      duplicatePendingPosSkipped,
+      invalidLinesSkipped,
+      incompleteTrailingPeriodSkipped: false,
+      zeroDemandPeriods: 0,
+      isNewProduct: true
+    };
 
     if (!firstSaleDate) {
       datasets.push({
@@ -206,15 +257,17 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
         pendingPurchaseQty: pendingPoQtyByProduct.get(pid) || 0,
         leadTimeDays,
         leadTimeSource,
-        resolvedSupplierId
+        resolvedSupplierId,
+        openPeriod: null,
+        dataQuality: baseDataQuality
       });
       continue;
     }
 
     const spanEnd = lastSaleDate > endBound ? lastSaleDate : endBound;
-    const periods = enumeratePeriods(firstSaleDate, spanEnd, granularity);
+    let periods = enumeratePeriods(firstSaleDate, spanEnd, granularity);
 
-    // Aggregate quantities and average price per period
+    // Aggregate quantities and weighted average price per period
     const qtyByPeriod = new Map();
     const revByPeriod = new Map();
     for (const s of rawSales) {
@@ -224,7 +277,7 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
       revByPeriod.set(info.key, (revByPeriod.get(info.key) || 0) + s.qty * s.rate);
     }
 
-    const periodSeries = periods.map(p => {
+    let fullSeries = periods.map(p => {
       const qty = qtyByPeriod.get(p.key) || 0;
       const rev = revByPeriod.get(p.key) || 0;
       return {
@@ -234,10 +287,27 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
       };
     });
 
-    const values = periodSeries.map(p => p.qty);
-    const periodCount = periodSeries.length;
+    // Exclude an incomplete trailing open period (period whose end > endBound) from training/evaluation
+    // so partial-week/month sales never look like an artificial demand collapse.
+    let openPeriod = null;
+    let incompleteTrailingPeriodSkipped = false;
+    if (
+      excludeIncompleteTrailingPeriod &&
+      referenceEndDate &&
+      fullSeries.length > 1 &&
+      fullSeries[fullSeries.length - 1].end.getTime() > endBound.getTime()
+    ) {
+      openPeriod = fullSeries[fullSeries.length - 1];
+      fullSeries = fullSeries.slice(0, -1);
+      incompleteTrailingPeriodSkipped = true;
+    }
+
+    const values = fullSeries.map(p => p.qty);
+    const periodCount = fullSeries.length;
     const nonZeroPeriods = values.filter(v => v > 0).length;
-    const averageDemand = periodCount > 0 ? totalSold / periodCount : 0;
+    const zeroDemandPeriods = periodCount - nonZeroPeriods;
+    const completedTotalSold = values.reduce((a, b) => a + b, 0);
+    const averageDemand = periodCount > 0 ? completedTotalSold / periodCount : 0;
     const variance = periodCount > 1
       ? values.reduce((acc, v) => acc + Math.pow(v - averageDemand, 2), 0) / (periodCount - 1)
       : 0;
@@ -246,9 +316,8 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
     // Build leakage-free supervised rows starting at t >= 3 (needs lag_1..lag_3)
     const { featureNames, trainingRows, nextFeatureRow } = buildLeakageFreeFeatures({
       product,
-      periodSeries,
+      periodSeries: fullSeries,
       rawPurchases,
-      leadTimeDays,
       granularity
     });
 
@@ -264,7 +333,7 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
       totalSold,
       averageDemand: Number(averageDemand.toFixed(4)),
       demandStdDev: Number(demandStdDev.toFixed(4)),
-      periods: periodSeries,
+      periods: fullSeries,
       series: values,
       trainingRows,
       nextFeatureRow,
@@ -272,23 +341,63 @@ async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate
       pendingPurchaseQty: pendingPoQtyByProduct.get(pid) || 0,
       leadTimeDays,
       leadTimeSource,
-      resolvedSupplierId
+      resolvedSupplierId,
+      openPeriod,
+      dataQuality: {
+        cancelledInvoicesSkipped,
+        duplicateInvoicesSkipped,
+        duplicatePendingPosSkipped,
+        invalidLinesSkipped,
+        incompleteTrailingPeriodSkipped,
+        zeroDemandPeriods,
+        isNewProduct: periodCount < 4
+      }
     });
   }
 
   return {
     granularity,
     referenceEndDate: endBound,
+    summary: {
+      cancelledInvoicesSkipped,
+      duplicateInvoicesSkipped,
+      duplicatePendingPosSkipped,
+      invalidLinesSkipped
+    },
     datasets
   };
 }
 
 /**
+ * Extracts chronological sales, purchases, and strictly leakage-free features per product.
+ * All features for target period t are computed strictly from data <= periodEnd(t - 1).
+ */
+async function extractProductDatasets({ granularity = 'WEEKLY', referenceEndDate = null, productId = null } = {}) {
+  const prodQuery = productId ? { _id: productId } : { status: { $ne: 'INACTIVE' } };
+  const [products, invoices, purchases, suppliers] = await Promise.all([
+    Product.find(prodQuery).lean(),
+    Invoice.find({}).lean(),
+    Purchase.find({}).lean(),
+    Supplier.find({}).lean()
+  ]);
+
+  return buildDatasetsFromRecords({
+    products,
+    invoices,
+    purchases,
+    suppliers,
+    granularity,
+    referenceEndDate,
+    excludeIncompleteTrailingPeriod: Boolean(referenceEndDate)
+  });
+}
+
+/**
  * Constructs supervised feature vectors using ONLY observations strictly prior to target period t.
  */
-function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTimeDays, granularity }) {
+function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, granularity }) {
   const n = periodSeries.length;
-  const useRolling6 = n >= 7; // only include rolling_mean_6 when history supports it
+  const useRolling6 = n >= 7; // include 6-period rolling stats only when history supports it
 
   const featureNames = [
     'lag_1',
@@ -296,10 +405,13 @@ function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTim
     'lag_3',
     'rolling_mean_3',
     'rolling_std_3',
-    ...(useRolling6 ? ['rolling_mean_6'] : []),
+    ...(useRolling6 ? ['rolling_mean_6', 'rolling_std_6'] : []),
     'avg_sales_to_date',
     'max_sales_to_date',
     'sales_growth',
+    'non_zero_ratio_to_date',
+    'product_age_periods',
+    'category_code',
     'month',
     'quarter',
     ...(granularity === 'WEEKLY' ? ['week_of_year'] : []),
@@ -310,9 +422,7 @@ function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTim
     'price_change_pct'
   ];
 
-  if (leadTimeDays !== null && leadTimeDays !== undefined) {
-    featureNames.push('supplier_lead_time');
-  }
+  const categoryCode = CATEGORY_CODE_MAP[product?.category] ?? -1;
 
   const buildRowAtIndex = (t, targetPeriodMeta) => {
     // Strictly past values: indices 0 .. t-1
@@ -333,10 +443,15 @@ function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTim
 
     const last6 = pastQtys.slice(-6);
     const rollingMean6 = last6.reduce((a, b) => a + b, 0) / last6.length;
+    const rollingVar6 = last6.length > 1
+      ? last6.reduce((a, b) => a + Math.pow(b - rollingMean6, 2), 0) / (last6.length - 1)
+      : 0;
+    const rollingStd6 = Math.sqrt(Math.max(0, rollingVar6));
 
     const avgSalesToDate = pastQtys.reduce((a, b) => a + b, 0) / pastQtys.length;
     const maxSalesToDate = Math.max(...pastQtys);
     const salesGrowth = (lag1 - lag2) / Math.max(1, lag2);
+    const nonZeroRatioToDate = pastQtys.filter(v => v > 0).length / pastQtys.length;
 
     // Past purchases strictly <= cutoff
     const pastPurchases = rawPurchases.filter(p => p.date <= cutoff);
@@ -346,27 +461,30 @@ function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTim
       : 0;
     const lastPurchasePrice = pastPurchases.length
       ? pastPurchases[pastPurchases.length - 1].purchasePrice
-      : Number(product.purchasePrice || 0);
+      : Number(product?.purchasePrice || 0);
 
     // Past selling prices strictly <= cutoff
     const pastPrices = past.map(p => p.avgSellPrice).filter(v => v !== null && v > 0);
     const avgSellingPrice = pastPrices.length
       ? pastPrices.reduce((a, b) => a + b, 0) / pastPrices.length
-      : Number(product.rate || 0);
+      : Number(product?.rate || 0);
     const prevPrice = pastPrices.length >= 2 ? pastPrices[pastPrices.length - 2] : avgSellingPrice;
     const latestPrice = pastPrices.length ? pastPrices[pastPrices.length - 1] : avgSellingPrice;
     const priceChangePct = prevPrice > 0 ? (latestPrice - prevPrice) / prevPrice : 0;
 
-    const vector = [
+    return [
       lag1,
       lag2,
       lag3,
       Number(rollingMean3.toFixed(4)),
       Number(rollingStd3.toFixed(4)),
-      ...(useRolling6 ? [Number(rollingMean6.toFixed(4))] : []),
+      ...(useRolling6 ? [Number(rollingMean6.toFixed(4)), Number(rollingStd6.toFixed(4))] : []),
       Number(avgSalesToDate.toFixed(4)),
       maxSalesToDate,
       Number(salesGrowth.toFixed(4)),
+      Number(nonZeroRatioToDate.toFixed(4)),
+      pastQtys.length,
+      categoryCode,
       targetPeriodMeta.month,
       targetPeriodMeta.quarter,
       ...(granularity === 'WEEKLY' ? [targetPeriodMeta.weekOfYear] : []),
@@ -376,12 +494,6 @@ function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTim
       Number(avgSellingPrice.toFixed(4)),
       Number(priceChangePct.toFixed(4))
     ];
-
-    if (leadTimeDays !== null && leadTimeDays !== undefined) {
-      vector.push(Number(leadTimeDays));
-    }
-
-    return vector;
   };
 
   const trainingRows = [];
@@ -411,6 +523,8 @@ function buildLeakageFreeFeatures({ product, periodSeries, rawPurchases, leadTim
 
 module.exports = {
   extractProductDatasets,
+  buildDatasetsFromRecords,
+  buildLeakageFreeFeatures,
   getPeriodInfo,
   enumeratePeriods,
   toId

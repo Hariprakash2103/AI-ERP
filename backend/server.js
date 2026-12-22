@@ -4,25 +4,44 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const path = require('path');
+const fs = require('fs');
+const { parseTrustProxy } = require('./utils/clientIp');
 const app = express();
+
+// Trust only the configured reverse-proxy hop(s) so req.ip reflects the real client IP
+// without allowing arbitrary client-spoofed X-Forwarded-For headers.
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY, process.env.NODE_ENV));
+app.disable('x-powered-by');
+
+// Minimal standard security headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 const allowedOrigins = [
-  process.env.ORIGIN_URI,
+  ...(process.env.ORIGIN_URI ? process.env.ORIGIN_URI.split(',') : []),
   'http://localhost:4200',
   'http://127.0.0.1:4200'
-].filter(Boolean);
+]
+  .map(origin => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    const normalized = origin ? origin.replace(/\/+$/, '') : origin;
+    if (!normalized || allowedOrigins.includes(normalized)) {
       return callback(null, true);
     }
-    return callback(null, true);
+    console.warn(`[CORS] Blocked request from origin: ${origin}`);
+    return callback(null, false);
   },
   credentials: true
 }));
 
 app.use(bodyParser.json());
-app.use('/static', express.static('public'));
+app.use('/static', express.static(path.join(__dirname, 'public')));
 
 // Request Logger Middleware
 app.use((req, res, next) => {
@@ -66,14 +85,25 @@ app.use('/api/forecast', require('./routes/forecast.routes'));
 app.use('/api/mrp', require('./routes/mrp.routes'));
 app.use('/api/purchase-recommendations', require('./routes/purchaseRecommendation.routes'));
 app.use('/api/inventory', require('./routes/inventoryIntelligence.routes'));
+app.use('/api/settings', require('./routes/settings.routes'));
 
-// ✅ Serve Angular frontend (dist folder)
-app.use(express.static(path.join(__dirname, '../frontend/dist/frontend/browser')));
-
-// Handle Angular routes
-app.get(/(.*)/, (req, res) => {
-  res.sendFile(path.join(__dirname, '../frontend/dist/frontend/browser/index.html'));
-});
+// Serve Angular frontend only when the built bundle exists (e.g. Docker/monorepo deploy).
+// On split deployments (Vercel frontend + Render backend), respond with a JSON health check.
+const frontendDist = path.join(__dirname, '../frontend/dist/frontend/browser');
+const frontendIndex = path.join(frontendDist, 'index.html');
+if (fs.existsSync(frontendIndex)) {
+  app.use(express.static(frontendDist));
+  app.get(/(.*)/, (req, res) => {
+    res.sendFile(frontendIndex);
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.json({ status: 'ok', service: 'AI-ERP Backend' });
+  });
+  app.use((req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+}
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

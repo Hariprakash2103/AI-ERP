@@ -5,10 +5,11 @@ const auth = require('../middleware/auth.middleware');
 const authorizePermission = require('../middleware/rbac.middleware');
 const PurchaseRecommendation = require('../models/purchaseRecommendation.model');
 const { approveRecommendation, rejectRecommendation } = require('../services/mrp/recommendation.service');
+const { getClientIp } = require('../utils/clientIp');
 
 function getReqMeta(req) {
   return {
-    ipAddress: req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress,
+    ipAddress: getClientIp(req),
     userAgent: req.headers['user-agent']
   };
 }

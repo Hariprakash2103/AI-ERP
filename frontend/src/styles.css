@@ -25,6 +25,16 @@
     --shadow-premium: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
     --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
 
+    /* Shared UI Density & Spacing Tokens */
+    --page-max-width: 1440px;
+    --page-gap: 1.25rem;
+    --header-gap: 1rem;
+    --card-pad-comfortable: 1.25rem;
+    --card-pad-compact: 0.875rem;
+    --cell-pad-compact: 0.55rem 0.875rem;
+    --cell-pad-normal: 0.85rem 1.25rem;
+    --cell-pad-spacious: 1.15rem 1.5rem;
+
     /* WIGRO login page tokens */
     --panel-1:   #062e28;   /* deep teal-green, near black */
     --panel-2:   #0f766e;   /* teal */
@@ -145,7 +155,52 @@ html, body {
 
 /* Modern Card Styling */
 .premium-card {
-  @apply bg-surface border border-border rounded-3xl p-6 shadow-soft hover:shadow-premium transition-all duration-300;
+  @apply bg-surface border border-border rounded-2xl shadow-soft hover:shadow-premium transition-all duration-300;
+  padding: var(--card-pad-comfortable);
+}
+
+/* Shared page layout & density system for legacy list pages (Purchase, Supplier, Quotations, Challans) */
+.page-wrapper {
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+  color: var(--color-text-primary);
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--header-gap);
+}
+
+.page-title {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.density-compact th,
+.density-compact td {
+  padding: var(--cell-pad-compact);
+}
+
+.density-comfortable {
+  padding: var(--card-pad-comfortable);
 }
 
 /* Interactive Elements */

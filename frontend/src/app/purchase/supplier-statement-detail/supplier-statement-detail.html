@@ -1,0 +1,394 @@
+<div class="page-wrapper">
+
+  <!-- TOAST -->
+  <div class="toast" *ngIf="toast" [class.toast-error]="toastType==='error'" [class.toast-info]="toastType==='info'">
+    <span class="material-icons">{{ toastType==='error' ? 'error' : toastType==='info' ? 'info' : 'check_circle' }}</span>
+    {{ toast }}
+  </div>
+
+  <!-- ═══════════ HEADER ════════════ -->
+  <div class="page-header" id="stmt-header">
+    <div>
+      <button class="btn-back" (click)="back()">
+        <span class="material-icons">arrow_back</span> Suppliers
+      </button>
+      <h1 class="page-title">📄 Supplier Account Statement</h1>
+      <p class="page-sub" *ngIf="supplier">{{ supplier.name }} · {{ getPeriodLabel() }}</p>
+    </div>
+
+    <div class="page-controls">
+      <button class="btn secondary" (click)="downloadCsv()" [disabled]="loadingCsv || loading">
+        <span class="material-icons">table_view</span>
+        {{ loadingCsv ? 'Generating…' : 'CSV' }}
+      </button>
+      <button class="btn danger-btn" (click)="downloadPdf()" [disabled]="loadingPdf || loading">
+        <span class="material-icons">picture_as_pdf</span>
+        {{ loadingPdf ? 'Generating…' : 'PDF' }}
+      </button>
+      <button class="btn secondary" (click)="printStatement()">
+        <span class="material-icons">print</span> Print
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════ FILTER BAR ════════════ -->
+  <div class="filter-bar no-print">
+    <div class="filter-item search-wrap">
+      <span class="material-icons search-icon">search</span>
+      <input type="text" placeholder="Search invoice, method…"
+             [(ngModel)]="search" (input)="applyFilters()" class="filter-input search-input" />
+    </div>
+
+    <select [(ngModel)]="selectedRange" (change)="applyFilters()" class="filter-select">
+      <option *ngFor="let o of dateOptions" [value]="o.value">{{ o.label }}</option>
+    </select>
+
+    <ng-container *ngIf="selectedRange==='custom'">
+      <input type="date" [(ngModel)]="customFrom" (change)="applyFilters()" class="filter-input" />
+      <span class="date-sep">to</span>
+      <input type="date" [(ngModel)]="customTo"   (change)="applyFilters()" class="filter-input" />
+    </ng-container>
+
+    <select [(ngModel)]="limit" (change)="onPageChange(1)" class="filter-select filter-sm">
+      <option *ngFor="let n of pageSizes" [value]="n">{{ n }} / page</option>
+    </select>
+  </div>
+
+  <!-- ═══════════ LOADING ════════════ -->
+  <div *ngIf="loading" class="spinner-wrap">
+    <div class="spinner"></div>
+    <p>Loading statement…</p>
+  </div>
+
+  <!-- ═══════════ ERROR ════════════ -->
+  <div *ngIf="error && !loading" class="empty-state error-state">
+    <span class="material-icons">error_outline</span>
+    <h3>Failed to load statement</h3>
+    <p>{{ error }}</p>
+    <button class="btn primary" (click)="load()">Retry</button>
+  </div>
+
+  <!-- ═══════════ STATEMENT CONTENT ════════════ -->
+  <ng-container *ngIf="!loading && !error && supplier && ledger">
+
+    <!-- ─── PRINT HEADER (visible only in print) ─── -->
+    <div class="print-header">
+      <div class="print-company">
+        <div class="print-brand-box">
+          <img [src]="businessSettings.getEffectiveLogoUrl()" (error)="businessSettings.onLogoError($event)" [alt]="businessSettings.settings().businessName" class="print-logo" />
+          <div class="print-brand-text">
+            <h2>{{ businessSettings.settings().businessName | uppercase }}</h2>
+            <p class="print-tagline" *ngIf="businessSettings.settings().businessSubtitle">{{ businessSettings.settings().businessSubtitle }}</p>
+            <p class="print-addr">{{ businessSettings.settings().address }}</p>
+            <p class="print-meta"><strong>GSTIN:</strong> {{ businessSettings.settings().gstin || '—' }} &nbsp;|&nbsp; <strong>Phone:</strong> {{ businessSettings.settings().phone }} &nbsp;|&nbsp; <strong>Email:</strong> {{ businessSettings.settings().email }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="print-info">
+        <div class="print-badge-title">SUPPLIER ACCOUNT STATEMENT</div>
+        <table class="info-table">
+          <tr><td>Supplier:</td><td><strong>{{ supplier.name }}</strong></td></tr>
+          <tr><td>Contact:</td><td>{{ supplier.contact || '—' }}</td></tr>
+          <tr><td>Address:</td><td>{{ supplier.address || '—' }}</td></tr>
+          <tr><td>GSTIN:</td><td>{{ supplier.gstNo || '—' }}</td></tr>
+          <tr><td>Period:</td><td><strong>{{ getPeriodLabel() }}</strong></td></tr>
+          <tr><td>Generated:</td><td>{{ generatedAt | date:'dd MMM yyyy HH:mm' }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── SUMMARY CARDS ─── -->
+    <div class="summary-cards">
+      <div class="card card-opening">
+        <div class="card-icon"><span class="material-icons">account_balance</span></div>
+        <div class="card-body">
+          <div class="card-label">Opening Balance</div>
+          <div class="card-value">₹{{ ledger.openingBalance | number:'1.2-2' }}</div>
+        </div>
+      </div>
+      <div class="card card-purchase">
+        <div class="card-icon"><span class="material-icons">shopping_cart</span></div>
+        <div class="card-body">
+          <div class="card-label">Total Purchase</div>
+          <div class="card-value">₹{{ ledger.totalPurchase | number:'1.2-2' }}</div>
+        </div>
+      </div>
+      <div class="card card-paid">
+        <div class="card-icon"><span class="material-icons">payments</span></div>
+        <div class="card-body">
+          <div class="card-label">Total Paid</div>
+          <div class="card-value">₹{{ ledger.totalPaid | number:'1.2-2' }}</div>
+        </div>
+      </div>
+      <div class="card card-closing">
+        <div class="card-icon"><span class="material-icons">account_balance_wallet</span></div>
+        <div class="card-body">
+          <div class="card-label">Closing Balance</div>
+          <div class="card-value">₹{{ ledger.closingBalance | number:'1.2-2' }}</div>
+        </div>
+      </div>
+      <div class="card card-outstanding">
+        <div class="card-icon"><span class="material-icons">warning_amber</span></div>
+        <div class="card-body">
+          <div class="card-label">Outstanding</div>
+          <div class="card-value">₹{{ ledger.outstandingAmount | number:'1.2-2' }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── LEDGER TABLE ─── -->
+    <div class="table-container">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" (click)="sort('date')">
+                Date <span class="material-icons sort-icon">{{ sortIcon('date') }}</span>
+              </th>
+              <th>Invoice #</th>
+              <th>Purchase #</th>
+              <th>Items</th>
+              <th>Qty</th>
+              <th class="sortable" (click)="sort('purchaseAmount')">
+                Purchase <span class="material-icons sort-icon">{{ sortIcon('purchaseAmount') }}</span>
+              </th>
+              <th class="sortable" (click)="sort('paidAmount')">
+                Paid <span class="material-icons sort-icon">{{ sortIcon('paidAmount') }}</span>
+              </th>
+              <th>Discount</th>
+              <th>GST</th>
+              <th>Balance</th>
+              <th class="sortable" (click)="sort('runningBalance')">
+                Running Bal <span class="material-icons sort-icon">{{ sortIcon('runningBalance') }}</span>
+              </th>
+              <th>Method</th>
+              <th>Status</th>
+              <th>Notes</th>
+              <th class="no-print">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of ledger.rows; let i = index" [class]="getRowClass(row)">
+              <td>{{ row.date | date:'dd MMM yyyy' }}</td>
+              <td class="mono">
+                <button type="button" (click)="navigateToPurchase(row)" class="invoice-num-link" title="Click to view this purchase invoice">
+                  {{ row.invoiceNumber }}
+                </button>
+              </td>
+              <td class="mono">{{ row.purchaseNumber }}</td>
+              <td class="items-cell" [title]="row.itemsSummary || ''">{{ row.itemsSummary || (row.productCount + ' items') }}</td>
+              <td>{{ row.totalQty }}</td>
+              <td class="amount">₹{{ row.purchaseAmount | number:'1.2-2' }}</td>
+              <td class="amount paid">₹{{ row.paidAmount | number:'1.2-2' }}</td>
+              <td class="amount disc">₹{{ row.discount | number:'1.2-2' }}</td>
+              <td class="amount">₹{{ row.gstAmount | number:'1.2-2' }}</td>
+              <td class="amount bal">₹{{ row.balanceAmount | number:'1.2-2' }}</td>
+              <td class="amount running" [class.running-pos]="row.runningBalance <= 0">
+                ₹{{ row.runningBalance | number:'1.2-2' }}
+              </td>
+              <td><span class="method-chip">{{ row.paymentMethod }}</span></td>
+              <td><span [class]="getStatusClass(row.paymentStatus)">{{ row.paymentStatus }}</span></td>
+              <td class="notes-cell" [title]="row.notes">{{ row.notes || '—' }}</td>
+              <td class="no-print">
+                <button type="button" class="btn-pay-modal" (click)="openPaymentModal(row)" title="Record payment, discount or remarks">
+                  <span class="material-icons btn-icon">payments</span> Pay / Edit
+                </button>
+              </td>
+            </tr>
+
+            <!-- Empty state inside table -->
+            <tr *ngIf="ledger.rows.length === 0">
+              <td colspan="15" class="no-data">
+                <span class="material-icons">inbox</span>
+                No transactions found for the selected period.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PAGINATION -->
+      <div class="pagination-wrap no-print">
+        <span class="record-count">
+          {{ ledger.total }} transaction{{ ledger.total !== 1 ? 's' : '' }}
+        </span>
+        <pagination-controls
+          (pageChange)="onPageChange($event)"
+          [id]="'ledger-detail'"
+          [responsive]="true">
+        </pagination-controls>
+      </div>
+    </div>
+
+    <!-- ─── PRINT SIGNATURES & FOOTER ─── -->
+    <div class="print-signatures">
+      <div class="sig-box">
+        <p class="sig-title">FOR {{ businessSettings.settings().businessName | uppercase }}</p>
+        <div class="sig-space"></div>
+        <p class="sig-line">Authorised Signatory</p>
+      </div>
+      <div class="sig-box right">
+        <p class="sig-title">SUPPLIER ACKNOWLEDGEMENT</p>
+        <div class="sig-space"></div>
+        <p class="sig-line">Signature &amp; Company Seal</p>
+      </div>
+    </div>
+
+    <div class="print-footer">
+      <p>Computer generated official statement · Generated: {{ generatedAt | date:'dd MMM yyyy HH:mm:ss' }} · {{ businessSettings.settings().businessName | uppercase }}</p>
+    </div>
+
+  </ng-container>
+
+  <!-- ═══════════ PAYMENT & REMARKS MODAL ════════════ -->
+  <div class="modal-backdrop" *ngIf="showPaymentModal" (click)="closePaymentModal()">
+    <div class="modal-dialog" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="material-icons modal-header-icon">receipt_long</span>
+          <div>
+            <h3>Update Payment & Remarks</h3>
+            <p class="modal-subtitle">Invoice #{{ paymentForm.invoiceNumber }} · {{ supplier?.name }}</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" (click)="closePaymentModal()">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Status Pills Selector -->
+        <div class="form-section">
+          <label class="section-label">Payment Status</label>
+          <div class="status-pills">
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active-paid]="paymentForm.paymentStatus === 'Paid'"
+              (click)="setPaymentStatus('Paid')">
+              <span class="material-icons">check_circle</span> Paid in Full
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active-partial]="paymentForm.paymentStatus === 'Partial'"
+              (click)="setPaymentStatus('Partial')">
+              <span class="material-icons">timelapse</span> Partial Payment
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active-pending]="paymentForm.paymentStatus === 'Pending'"
+              (click)="setPaymentStatus('Pending')">
+              <span class="material-icons">schedule</span> Pending / Unpaid
+            </button>
+          </div>
+        </div>
+
+        <!-- Financial Summary Cards -->
+        <div class="modal-summary-grid">
+          <div class="mini-card mini-total">
+            <span class="mini-label">Bill Total</span>
+            <span class="mini-value">₹{{ paymentForm.purchaseAmount | number:'1.2-2' }}</span>
+          </div>
+          <div class="mini-card mini-net">
+            <span class="mini-label">Net Payable</span>
+            <span class="mini-value">₹{{ paymentForm.netPayable | number:'1.2-2' }}</span>
+          </div>
+          <div class="mini-card mini-paid">
+            <span class="mini-label">Paid Amount</span>
+            <span class="mini-value">₹{{ paymentForm.paidAmount | number:'1.2-2' }}</span>
+          </div>
+          <div class="mini-card mini-balance">
+            <span class="mini-label">Balance Remaining</span>
+            <span class="mini-value" [class.has-bal]="paymentForm.balanceAmount > 0">
+              ₹{{ paymentForm.balanceAmount | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Payment Inputs Grid -->
+        <div class="inputs-grid">
+          <div class="field-group">
+            <label>Discount Received (₹)</label>
+            <div class="input-with-icon">
+              <span class="currency-symbol">₹</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                [(ngModel)]="paymentForm.discount"
+                (input)="onDiscountChange()"
+                placeholder="0.00"
+                class="form-control" />
+            </div>
+            <small class="field-hint">Discount deducted from bill total</small>
+          </div>
+
+          <div class="field-group">
+            <label>Amount Paid (₹)</label>
+            <div class="input-with-icon">
+              <span class="currency-symbol">₹</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                [(ngModel)]="paymentForm.paidAmount"
+                (input)="onPaidAmountChange()"
+                [disabled]="paymentForm.paymentStatus === 'Pending'"
+                placeholder="0.00"
+                class="form-control" />
+            </div>
+            <small class="field-hint" *ngIf="paymentForm.paymentStatus==='Paid'">Automatically matches full net amount</small>
+            <small class="field-hint" *ngIf="paymentForm.paymentStatus==='Partial'">Enter partial amount paid to supplier</small>
+            <small class="field-hint" *ngIf="paymentForm.paymentStatus==='Pending'">Status is Pending (₹0 paid)</small>
+          </div>
+
+          <div class="field-group">
+            <label>Payment Method</label>
+            <select [(ngModel)]="paymentForm.paymentMethod" class="form-control">
+              <option value="Cash">Cash</option>
+              <option value="UPI / GPay">UPI / GPay / PhonePe</option>
+              <option value="Bank Transfer">Bank Transfer / NEFT / IMPS</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Credit">Credit (Outstanding)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>Supplier Bill / Invoice #</label>
+            <input
+              type="text"
+              [(ngModel)]="paymentForm.invoiceNumber"
+              placeholder="e.g. INV-2024-001"
+              class="form-control" />
+          </div>
+        </div>
+
+        <!-- Notes / Remarks -->
+        <div class="field-group full-width">
+          <label>Notes / Remarks</label>
+          <textarea
+            [(ngModel)]="paymentForm.notes"
+            rows="3"
+            placeholder="Type payment reference, cheque number, settlement terms, or general remarks..."
+            class="form-control"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn secondary" (click)="closePaymentModal()">Cancel</button>
+        <button
+          type="button"
+          class="btn primary"
+          (click)="savePaymentModal()"
+          [disabled]="savingPayment">
+          <span class="material-icons" *ngIf="!savingPayment">check</span>
+          <span class="spinner-small" *ngIf="savingPayment"></span>
+          {{ savingPayment ? 'Saving…' : 'Save & Update Statement' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

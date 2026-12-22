@@ -6,12 +6,13 @@ import { FormsModule } from '@angular/forms';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import { CanDirective } from '../../auth/permission.directive';
 import { LucideAngularModule, Search, Mic, Plus, Edit2, Trash2, X, Check, Filter, SlidersHorizontal, ArrowUpDown, Package, MapPin, TrendingUp } from 'lucide-angular';
 
 @Component({
   selector: 'app-product-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, NgxPaginationModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, RouterModule, NgxPaginationModule, FormsModule, LucideAngularModule, CanDirective],
   templateUrl: './product-list.html'
 })
 export class ProductListComponent implements OnInit, OnDestroy {

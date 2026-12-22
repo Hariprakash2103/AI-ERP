@@ -5,6 +5,7 @@ import { Router, RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { UseditemsService } from '../useditems';
 import { AuthService } from '../../auth/auth';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-add-usedproduct',
@@ -26,7 +27,7 @@ export class AddUsedproductComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.http.get('https://inventory-check-i5tp.onrender.com/api/products',{ headers: this.auth.getAuthHeaders() }).subscribe((res: any) => {
+    this.http.get(`${environment.apiUrl}/products`, { headers: this.auth.getAuthHeaders() }).subscribe((res: any) => {
       this.products = res;
     });
   }
