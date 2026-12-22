@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve --proxy-config proxy.conf.json",
-    "build": "ng build --configuration=production",
-    "watch": "ng build --watch --configuration development",
+    "start": "node scripts/set-env.js && ng serve --proxy-config proxy.conf.json",
+    "build": "node scripts/set-env.js --prod && ng build --configuration=production",
+    "watch": "node scripts/set-env.js && ng build --watch --configuration development",
     "test": "ng test"
   },
   "prettier": {

@@ -12,8 +12,11 @@ RUN npm install --legacy-peer-deps
 # Copy source
 COPY frontend .
 
-# Build Angular
+# Build Angular (defaults to same-origin /api for combined Docker deploys)
+ARG API_URL=/api
+ENV API_URL=$API_URL
 RUN chmod -R 755 node_modules/.bin && \
+    node scripts/set-env.js --prod && \
     ./node_modules/.bin/ng build --configuration=production
 
 # ---------- Production ----------

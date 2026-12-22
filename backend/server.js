@@ -20,14 +20,21 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
+const isProduction = process.env.NODE_ENV === 'production';
+const configuredOrigins = [
+  ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : []),
+  ...(process.env.ORIGIN_URI ? process.env.ORIGIN_URI.split(',') : [])
+];
 const allowedOrigins = [...new Set([
-  ...(process.env.ORIGIN_URI ? process.env.ORIGIN_URI.split(',') : []),
-  'https://aierp-taupe.vercel.app',
-  'http://localhost:4200',
-  'http://127.0.0.1:4200'
+  ...configuredOrigins,
+  ...(!isProduction ? ['http://localhost:4200', 'http://127.0.0.1:4200'] : [])
 ]
   .map(origin => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean))];
+
+if (isProduction && allowedOrigins.length === 0) {
+  console.warn('[CORS] FRONTEND_URL is not set in production; cross-origin browser requests will be blocked.');
+}
 
 const corsOptions = {
   origin: (origin, callback) => {
