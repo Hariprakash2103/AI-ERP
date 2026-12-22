@@ -20,15 +20,16 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
-const allowedOrigins = [
+const allowedOrigins = [...new Set([
   ...(process.env.ORIGIN_URI ? process.env.ORIGIN_URI.split(',') : []),
+  'https://aierp-taupe.vercel.app',
   'http://localhost:4200',
   'http://127.0.0.1:4200'
 ]
   .map(origin => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+  .filter(Boolean))];
 
-app.use(cors({
+const corsOptions = {
   origin: (origin, callback) => {
     const normalized = origin ? origin.replace(/\/+$/, '') : origin;
     if (!normalized || allowedOrigins.includes(normalized)) {
@@ -37,8 +38,12 @@ app.use(cors({
     console.warn(`[CORS] Blocked request from origin: ${origin}`);
     return callback(null, false);
   },
-  credentials: true
-}));
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
+app.use(cors(corsOptions));
+app.options(/(.*)/, cors(corsOptions));
 
 app.use(bodyParser.json());
 app.use('/static', express.static(path.join(__dirname, 'public')));
@@ -56,12 +61,16 @@ app.use((req, res, next) => {
 const { syncAiRbacPermissions } = require('./utils/aiRbacSync');
 
 // MongoDB connection
-mongoose.connect(process.env.MONGO_URI)
-  .then(async () => {
-    console.log('MongoDB connected');
-    await syncAiRbacPermissions();
-  })
-  .catch(err => console.error('MongoDB connection error:', err));
+if (!process.env.MONGO_URI) {
+  console.error('MongoDB connection error: MONGO_URI environment variable is not set.');
+} else {
+  mongoose.connect(process.env.MONGO_URI)
+    .then(async () => {
+      console.log('MongoDB connected');
+      await syncAiRbacPermissions();
+    })
+    .catch(err => console.error('MongoDB connection error:', err));
+}
 
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/products', require('./routes/product.routes'));

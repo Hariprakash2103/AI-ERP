@@ -12,6 +12,4 @@ const roleSchema = new Schema({
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 
-roleSchema.index({ code: 1 });
-
 module.exports = mongoose.model('Role', roleSchema);

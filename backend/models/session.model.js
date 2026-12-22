@@ -13,7 +13,6 @@ const sessionSchema = new Schema({
   status: { type: String, enum: ['ACTIVE', 'REVOKED', 'EXPIRED'], default: 'ACTIVE' }
 }, { timestamps: true });
 
-sessionSchema.index({ sid: 1 });
 sessionSchema.index({ userId: 1 });
 
 module.exports = mongoose.model('Session', sessionSchema);

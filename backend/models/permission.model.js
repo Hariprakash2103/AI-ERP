@@ -12,6 +12,4 @@ const permissionSchema = new Schema({
   status: { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' }
 }, { timestamps: true });
 
-permissionSchema.index({ key: 1 });
-
 module.exports = mongoose.model('Permission', permissionSchema);
