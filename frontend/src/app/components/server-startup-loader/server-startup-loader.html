@@ -1,0 +1,115 @@
+<div
+  *ngIf="wakeup.visible()"
+  class="startup-backdrop"
+  [class.is-leaving]="wakeup.fadingOut()"
+  [class.is-ready]="wakeup.state() === 'ready'"
+  role="status"
+  aria-live="polite"
+  aria-label="Connecting to backend server"
+>
+  <div class="startup-glow startup-glow-a"></div>
+  <div class="startup-glow startup-glow-b"></div>
+  <div class="startup-grid"></div>
+
+  <div class="startup-card">
+    <!-- Top Pill -->
+    <div class="startup-badge" [class.badge-ready]="wakeup.state() === 'ready'" [class.badge-slow]="wakeup.state() === 'slow'">
+      <span class="badge-dot"></span>
+      <span>
+        {{
+          wakeup.state() === 'ready'
+            ? 'CONNECTED · SERVER READY'
+            : wakeup.state() === 'slow'
+              ? 'STILL STARTING · RETRYING'
+              : 'INVENTRA CLOUD · COLD START'
+        }}
+      </span>
+    </div>
+
+    <!-- Brand Orbital Centerpiece -->
+    <div class="orbital-stage">
+      <div class="orbital-ring orbital-ring-outer" [class.ring-paused]="wakeup.state() === 'ready'"></div>
+      <div class="orbital-ring orbital-ring-inner" [class.ring-paused]="wakeup.state() === 'ready'"></div>
+      <div class="orbital-core" [class.core-ready]="wakeup.state() === 'ready'">
+        <img
+          *ngIf="wakeup.state() !== 'ready'; else readyCheck"
+          [src]="branding.publicBranding().logoUrl"
+          (error)="branding.onLogoError($event)"
+          [alt]="branding.publicBranding().businessName"
+          class="orbital-logo"
+        />
+        <ng-template #readyCheck>
+          <svg viewBox="0 0 24 24" class="ready-icon" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </ng-template>
+      </div>
+    </div>
+
+    <!-- Headlines -->
+    <div class="startup-brand">{{ branding.softwareName }}</div>
+    <h1 class="startup-title">
+      {{
+        wakeup.state() === 'ready'
+          ? 'Backend Ready'
+          : wakeup.state() === 'slow'
+            ? 'Server is still starting up'
+            : 'Starting Backend Server'
+      }}
+    </h1>
+    <p class="startup-subtitle">{{ wakeup.statusMessage() }}</p>
+
+    <!-- Progress Bar + Live Telemetry -->
+    <div class="progress-wrap">
+      <div class="progress-track">
+        <div
+          class="progress-fill"
+          [class.fill-ready]="wakeup.state() === 'ready'"
+          [style.width.%]="wakeup.progressPercent()"
+        ></div>
+      </div>
+      <div class="progress-meta">
+        <span>Elapsed {{ wakeup.formattedElapsed() }}</span>
+        <span>Ping #{{ wakeup.attempt() }} · {{ wakeup.progressPercent() }}%</span>
+      </div>
+    </div>
+
+    <!-- 3-Step Handshake Timeline -->
+    <ul class="step-list">
+      <li class="step-item is-done">
+        <span class="step-indicator">✓</span>
+        <span>Wake-up signal sent to Render backend</span>
+      </li>
+      <li
+        class="step-item"
+        [class.is-done]="wakeup.state() === 'ready'"
+        [class.is-active]="wakeup.state() !== 'ready'"
+      >
+        <span class="step-indicator">
+          {{ wakeup.state() === 'ready' ? '✓' : '•' }}
+        </span>
+        <span>Express API &amp; MongoDB Atlas handshake</span>
+      </li>
+      <li class="step-item" [class.is-done]="wakeup.state() === 'ready'">
+        <span class="step-indicator">
+          {{ wakeup.state() === 'ready' ? '✓' : '○' }}
+        </span>
+        <span>Syncing workspace branding &amp; access</span>
+      </li>
+    </ul>
+
+    <p class="startup-note">
+      Cloud instances sleep after inactivity and typically take 20–50 seconds to wake up. This page will open automatically.
+    </p>
+
+    <!-- Helpful Actions (appear if taking a few seconds) -->
+    <div class="startup-actions" *ngIf="wakeup.state() !== 'ready' && wakeup.elapsedSeconds() >= 8">
+      <button type="button" class="btn-retry" (click)="wakeup.retryNow()">
+        Retry Now
+      </button>
+      <button type="button" class="btn-dismiss" (click)="wakeup.dismiss()">
+        Continue Anyway
+      </button>
+    </div>
+  </div>
+</div>

@@ -104,29 +104,30 @@ export class BusinessSettingsService {
     }
   }
 
+  hydratePublicBranding(res: PublicBranding | null | undefined): void {
+    if (!res || !res.businessName) return;
+    this.publicBranding.set({
+      businessName: res.businessName,
+      logoUrl: res.logoSource === 'cloudinary' && res.logoUrl ? res.logoUrl : DEFAULT_LOGO_URL,
+      logoSource: res.logoSource === 'cloudinary' && res.logoUrl ? 'cloudinary' : 'default',
+      defaultLogoUrl: DEFAULT_LOGO_URL,
+    });
+    if (!this.loaded()) {
+      this.settings.update((cur) => ({
+        ...cur,
+        businessName: res.businessName,
+        logoUrl: res.logoSource === 'cloudinary' ? res.logoUrl : '',
+        logoSource: res.logoSource === 'cloudinary' && res.logoUrl ? 'cloudinary' : 'default',
+        effectiveLogoUrl:
+          res.logoSource === 'cloudinary' && res.logoUrl ? res.logoUrl : DEFAULT_LOGO_URL,
+      }));
+    }
+    this.applyDocumentTitle();
+  }
+
   loadPublicBranding(): Observable<PublicBranding> {
     return this.http.get<PublicBranding>(`${this.apiUrl}/public`).pipe(
-      tap((res) => {
-        if (res && res.businessName) {
-          this.publicBranding.set({
-            businessName: res.businessName,
-            logoUrl: res.logoSource === 'cloudinary' && res.logoUrl ? res.logoUrl : DEFAULT_LOGO_URL,
-            logoSource: res.logoSource === 'cloudinary' && res.logoUrl ? 'cloudinary' : 'default',
-            defaultLogoUrl: DEFAULT_LOGO_URL,
-          });
-          if (!this.loaded()) {
-            this.settings.update((cur) => ({
-              ...cur,
-              businessName: res.businessName,
-              logoUrl: res.logoSource === 'cloudinary' ? res.logoUrl : '',
-              logoSource: res.logoSource === 'cloudinary' && res.logoUrl ? 'cloudinary' : 'default',
-              effectiveLogoUrl:
-                res.logoSource === 'cloudinary' && res.logoUrl ? res.logoUrl : DEFAULT_LOGO_URL,
-            }));
-          }
-          this.applyDocumentTitle();
-        }
-      }),
+      tap((res) => this.hydratePublicBranding(res)),
       catchError(() => of(this.publicBranding()))
     );
   }

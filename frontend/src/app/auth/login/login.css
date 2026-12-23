@@ -301,6 +301,32 @@
 
 .btn:active{ transform:translateY(0) scale(.99); }
 
+.btn:disabled{
+  cursor:not-allowed;
+  opacity:.78;
+  transform:none;
+}
+
+.btn-loading{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+
+.btn-spinner{
+  width:16px;
+  height:16px;
+  border-radius:50%;
+  border:2.5px solid rgba(6,46,40,.25);
+  border-top-color:#062e28;
+  animation:btn-spin .7s linear infinite;
+}
+
+@keyframes btn-spin{
+  to{ transform:rotate(360deg); }
+}
+
 .btn::after{
   content:"";
   position:absolute;

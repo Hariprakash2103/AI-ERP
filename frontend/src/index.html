@@ -12,6 +12,14 @@
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
 <body>
-  <app-root></app-root>
+  <app-root>
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 20% 20%,#0f4c45 0%,#062e28 50%,#031916 100%);color:#e2e8f0;font-family:Inter,system-ui,sans-serif">
+      <div style="text-align:center">
+        <div style="width:44px;height:44px;margin:0 auto 14px;border-radius:50%;border:3px solid rgba(16,185,129,.25);border-top-color:#10b981;animation:init-spin .85s linear infinite"></div>
+        <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#6ee7b7">Loading Inventra</div>
+      </div>
+    </div>
+    <style>@keyframes init-spin{to{transform:rotate(360deg)}}</style>
+  </app-root>
 </body>
 </html>
