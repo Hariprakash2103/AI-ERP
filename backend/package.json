@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "seed:admin": "node adminseed.js",
     "test": "node --test tests/*.test.js"
   },
   "keywords": [],
