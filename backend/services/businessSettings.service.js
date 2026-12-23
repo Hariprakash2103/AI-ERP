@@ -38,20 +38,26 @@ function invalidateCache() {
   cachedAt = 0;
 }
 
+function getCloudinaryCredentials() {
+  return {
+    cloud_name: String(process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+    api_key: String(process.env.CLOUDINARY_API_KEY || '').trim(),
+    api_secret: String(process.env.CLOUDINARY_API_SECRET || '').trim(),
+  };
+}
+
 function isCloudinaryConfigured() {
-  return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
-  );
+  const { cloud_name, api_key, api_secret } = getCloudinaryCredentials();
+  return Boolean(cloud_name && api_key && api_secret);
 }
 
 function configureCloudinary() {
-  if (!isCloudinaryConfigured()) return false;
+  const { cloud_name, api_key, api_secret } = getCloudinaryCredentials();
+  if (!cloud_name || !api_key || !api_secret) return false;
   cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
+    cloud_name,
+    api_key,
+    api_secret,
     secure: true,
   });
   return true;

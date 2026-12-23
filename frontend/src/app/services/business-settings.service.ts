@@ -80,8 +80,12 @@ export class BusinessSettingsService {
 
   constructor(private http: HttpClient, private titleService: Title) {}
 
+  private getToken(): string | null {
+    return localStorage.getItem('inv_token');
+  }
+
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token') || '';
+    const token = this.getToken() || '';
     return new HttpHeaders({ Authorization: `Bearer ${token}` });
   }
 
@@ -128,7 +132,7 @@ export class BusinessSettingsService {
   }
 
   loadSettings(): Observable<BusinessSettings> {
-    const token = localStorage.getItem('token');
+    const token = this.getToken();
     if (!token) {
       return of(this.settings());
     }

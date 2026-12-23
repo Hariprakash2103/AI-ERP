@@ -17,7 +17,7 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.businessSettings.loadPublicBranding().subscribe();
-    if (localStorage.getItem('token')) {
+    if (localStorage.getItem('inv_token')) {
       this.businessSettings.loadSettings().subscribe();
     }
 

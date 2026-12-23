@@ -108,7 +108,7 @@ export class BusinessSettingsComponent implements OnInit {
         }
         this.loading = false;
       },
-      error: () => {
+      error: (err) => {
         this.logos = [
           {
             id: 'default-local',
@@ -118,6 +118,9 @@ export class BusinessSettingsComponent implements OnInit {
             source: 'default',
           },
         ];
+        if (!this.errorMsg) {
+          this.errorMsg = err?.error?.error || err?.error?.message || 'Failed to load logo configuration.';
+        }
         this.loading = false;
       },
     });
