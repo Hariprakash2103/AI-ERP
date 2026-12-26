@@ -1,13 +1,13 @@
 
 <div class="invoice-page">
-  <button [routerLink]="['/invoices']" class="btn back">Back</button>
+  <button type="button" [routerLink]="['/invoices']" class="btn back">Back</button>
   <!-- Page Header -->
   <div class="page-header">
     <h1>Add Invoice</h1>
     <p class="subtitle">Create and manage invoices efficiently</p>
   </div>
 
-  <div class="invoice-container">
+  <form class="invoice-container" (ngSubmit)="onFormSubmit()">
 
     <!-- Left: Customer Info -->
     <div class="card customer-card">
@@ -15,33 +15,33 @@
 
       <div class="form-group">
         <label>Name</label>
-        <input placeholder="Enter Customer Name" [(ngModel)]="invoice.name">
+        <input name="name" placeholder="Enter Customer Name" [(ngModel)]="invoice.name" [disabled]="guard.isBusy('save')">
       </div>
 
       <div class="form-group">
         <label>Address</label>
-        <input placeholder="Address" [(ngModel)]="invoice.address">
+        <input name="address" placeholder="Address" [(ngModel)]="invoice.address" [disabled]="guard.isBusy('save')">
       </div>
 
       <div class="form-group">
         <label>Land</label>
-        <input placeholder="Land Type" [(ngModel)]="invoice.land">
+        <input name="land" placeholder="Land Type" [(ngModel)]="invoice.land" [disabled]="guard.isBusy('save')">
       </div>
 
       <div class="form-group">
         <label>Email</label>
-        <input placeholder="Customer Email" [(ngModel)]="invoice.email" type="email" >
+        <input name="email" placeholder="Customer Email" [(ngModel)]="invoice.email" type="email" [disabled]="guard.isBusy('save')">
       </div>
 
       <div class="form-group">
         <label>Phone</label>
-        <input placeholder="Phone Number" [(ngModel)]="invoice.phone">
+        <input name="phone" placeholder="Phone Number" [(ngModel)]="invoice.phone" [disabled]="guard.isBusy('save')">
       </div>
 
       <div class="form-group">
         <label>Status</label>
-        <select [(ngModel)]="invoice.status">
-          <option *ngFor="let s of statuses">{{ s }}</option>
+        <select name="status" [(ngModel)]="invoice.status" [disabled]="guard.isBusy('save')">
+          <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
         </select>
       </div>
     </div>
@@ -66,15 +66,20 @@
       <div *ngIf="scannerMode === 'hardware'" class="barcode-input">
         <label>Scan or Enter Barcode:</label>
         <input type="text"
+               name="barcodeValue"
+               form="invoice-barcode-noop"
                [(ngModel)]="barcodeValue"
-               (keyup.enter)="handleBarcode(barcodeValue)"
+               (focus)="nonSubmitSearchFocused = true"
+               (blur)="nonSubmitSearchFocused = false"
+               (keydown.enter)="$event.preventDefault(); $event.stopPropagation(); handleBarcode(barcodeValue)"
+               (keypress.enter)="$event.preventDefault(); $event.stopPropagation()"
                placeholder="Scan barcode with reader or type manually"
                #barcodeInput />
       </div>
 
       <!-- Camera Scanner -->
       <div *ngIf="scannerMode === 'camera'" class="scanner-wrapper">
-        <button class="btn" (click)="toggleScanner()">
+        <button type="button" class="btn" (click)="toggleScanner()">
           {{ scannerEnabled ? 'Stop Scanner' : 'Start Scanner' }}
         </button>
 
@@ -92,7 +97,7 @@
       <div class="products-list" *ngFor="let p of invoice.products; let i = index">
         <div class="product-row">
 
-          <input type="text" placeholder="Product Name" [(ngModel)]="p.itemName" (input)="onProductInput(p)">
+          <input type="text" [name]="'itemName-' + i" form="invoice-product-noop" placeholder="Product Name" [(ngModel)]="p.itemName" (focus)="nonSubmitSearchFocused = true" (blur)="nonSubmitSearchFocused = false" (input)="onProductInput(p)" (keydown.enter)="$event.preventDefault(); $event.stopPropagation()" (keypress.enter)="$event.preventDefault(); $event.stopPropagation()" [disabled]="guard.isBusy('save')">
           
           <ul *ngIf="p.filteredProducts?.length" class="dropdown">
             <li *ngFor="let prod of p.filteredProducts" (click)="selectProduct(p, prod)">
@@ -102,18 +107,21 @@
 
           <input type="number" [value]="p.stockQty" placeholder="Stock" readonly class="stock-field">
           <input type="text" [value]="p.place" placeholder="Place" readonly class="place-field"> 
-          <input type="number" placeholder="Quantity" [(ngModel)]="p.qty" (ngModelChange)="validateQty(p)">
-          <input type="number" placeholder="Rate" [(ngModel)]="p.rate">
-          <button class="btn remove-btn" (click)="removeProduct(i)">Remove</button>
+          <input type="number" [name]="'qty-' + i" placeholder="Quantity" [(ngModel)]="p.qty" (ngModelChange)="validateQty(p)" [disabled]="guard.isBusy('save')">
+          <input type="number" [name]="'rate-' + i" placeholder="Rate" [(ngModel)]="p.rate" [disabled]="guard.isBusy('save')">
+          <button type="button" class="btn remove-btn" [disabled]="guard.isBusy('save')" (click)="removeProduct(i)">Remove</button>
         </div>
       </div>
 
       <!-- Actions -->
       <div class="actions">
-        <button class="btn add-btn" (click)="addProduct()">Add Product</button>
-        <button class="btn save-btn" (click)="save()">Save Invoice</button>
+        <button type="button" class="btn add-btn" [disabled]="guard.isBusy('save')" (click)="addProduct()">Add Product</button>
+        <button type="submit" (pointerdown)="submitBtnClicked = true" (mousedown)="submitBtnClicked = true" (click)="submitBtnClicked = true" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('save')" class="btn save-btn app-btn-inline">
+          <app-btn-spinner *ngIf="guard.isBusy('save')"></app-btn-spinner>
+          <span>{{ guard.isBusy('save') ? 'Saving Invoice...' : 'Save Invoice' }}</span>
+        </button>
       </div>
 
     </div>
-  </div>
+  </form>
 </div>

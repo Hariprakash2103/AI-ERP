@@ -60,8 +60,17 @@
           <lucide-icon [img]="icons.Copy" class="w-4 h-4"></lucide-icon>
         </button>
         <ng-container *appCan="'role.delete'">
-          <button *ngIf="!role.isSystemRole && getRoleUsersCount(role._id) === 0" (click)="deleteRole(role)" class="p-2.5 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white rounded-xl transition-all" title="Delete Role">
-            <lucide-icon [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+          <button
+            *ngIf="!role.isSystemRole && getRoleUsersCount(role._id) === 0"
+            type="button"
+            appNoDoubleClick
+            [appNoDoubleClickBusy]="guard.isBusy('delete:' + role._id)"
+            (click)="deleteRole(role)"
+            class="p-2.5 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white rounded-xl transition-all app-btn-inline"
+            title="Delete Role"
+          >
+            <app-btn-spinner *ngIf="guard.isBusy('delete:' + role._id)"></app-btn-spinner>
+            <lucide-icon *ngIf="!guard.isBusy('delete:' + role._id)" [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
           </button>
         </ng-container>
       </div>
@@ -164,11 +173,18 @@
 
       <!-- Action Footer -->
       <div class="px-6 py-4 border-t border-border flex justify-end gap-3 bg-background/50 shrink-0">
-        <button (click)="showEditor = false" class="px-5 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
-        <button [disabled]="isEditing && formRole.code === 'SUPER_ADMIN'" (click)="saveRole()" 
-                class="flex items-center gap-2 px-6 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/20 hover-scale transition-all disabled:opacity-40">
-          <lucide-icon [img]="icons.Save" class="w-4 h-4"></lucide-icon>
-          Save Policy
+        <button type="button" [disabled]="guard.isBusy('saveRole')" (click)="showEditor = false" class="px-5 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all disabled:opacity-50">Cancel</button>
+        <button
+          type="button"
+          appNoDoubleClick
+          [appNoDoubleClickBusy]="guard.isBusy('saveRole')"
+          [appNoDoubleClickDisabled]="isEditing && formRole.code === 'SUPER_ADMIN'"
+          (click)="saveRole()"
+          class="flex items-center gap-2 px-6 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/20 hover-scale transition-all disabled:opacity-40"
+        >
+          <app-btn-spinner *ngIf="guard.isBusy('saveRole')"></app-btn-spinner>
+          <lucide-icon *ngIf="!guard.isBusy('saveRole')" [img]="icons.Save" class="w-4 h-4"></lucide-icon>
+          {{ guard.isBusy('saveRole') ? 'Saving...' : 'Save Policy' }}
         </button>
       </div>
     </div>
@@ -183,26 +199,32 @@
         <p class="text-xs text-textSecondary font-semibold">Copy policy setup from source: {{ sourceRoleToClone?.name }}</p>
       </div>
 
-      <div class="space-y-4">
-        <div class="space-y-2">
-          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Role Name</label>
-          <input type="text" [(ngModel)]="cloneName" placeholder="Custom Coordinator" 
-                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+      <form (ngSubmit)="confirmClone()" novalidate class="space-y-6">
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Role Name</label>
+            <input type="text" name="cloneName" [(ngModel)]="cloneName" placeholder="Custom Coordinator" 
+                   class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+          </div>
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Role Code</label>
+            <input type="text" name="cloneCode" [(ngModel)]="cloneCode" placeholder="COORD_CUSTOM" 
+                   class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all uppercase">
+          </div>
         </div>
-        <div class="space-y-2">
-          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Role Code</label>
-          <input type="text" [(ngModel)]="cloneCode" placeholder="COORD_CUSTOM" 
-                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all uppercase">
-        </div>
-      </div>
 
-      <div class="flex gap-4">
-        <button (click)="closeCloneModal()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
-        <button (click)="confirmClone()" [disabled]="!cloneName || !cloneCode"
-                class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
-          Clone Policy
-        </button>
-      </div>
+        <div class="flex gap-4">
+          <button type="button" [disabled]="guard.isBusy('cloneRole')" (click)="closeCloneModal()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all disabled:opacity-50">Cancel</button>
+          <button type="submit"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('cloneRole')"
+                  [appNoDoubleClickDisabled]="!cloneName || !cloneCode"
+                  class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all flex items-center justify-center gap-1.5">
+            <app-btn-spinner *ngIf="guard.isBusy('cloneRole')"></app-btn-spinner>
+            {{ guard.isBusy('cloneRole') ? 'Cloning...' : 'Clone Policy' }}
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

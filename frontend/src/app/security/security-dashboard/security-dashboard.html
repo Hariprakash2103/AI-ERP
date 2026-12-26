@@ -90,9 +90,14 @@
             </div>
           </div>
           
-          <button *appCan="'user.revoke_sessions'" (click)="revokeSession(ses.sid, ses.user?.username)" 
-                  class="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all hover-scale self-start sm:self-center shrink-0">
-            Terminate Session
+          <button *appCan="'user.revoke_sessions'"
+                  type="button"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('revoke:' + ses.sid)"
+                  (click)="revokeSession(ses.sid, ses.user?.username)" 
+                  class="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all hover-scale self-start sm:self-center shrink-0 flex items-center gap-1.5">
+            <app-btn-spinner *ngIf="guard.isBusy('revoke:' + ses.sid)"></app-btn-spinner>
+            {{ guard.isBusy('revoke:' + ses.sid) ? 'Terminating...' : 'Terminate Session' }}
           </button>
         </div>
         
@@ -119,8 +124,14 @@
               <div class="text-xs font-black text-textPrimary truncate">&#64;{{ user.username }}</div>
               <div class="text-[10px] text-textSecondary font-bold mt-1">Locked until: {{ user.lockedUntil | date:'shortTime' }}</div>
             </div>
-            <button *appCan="'user.update'" (click)="unlockUser(user)" class="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500 text-emerald-500 hover:text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all hover-scale shrink-0">
-              Unlock
+            <button *appCan="'user.update'"
+                    type="button"
+                    appNoDoubleClick
+                    [appNoDoubleClickBusy]="guard.isBusy('unlock:' + user._id)"
+                    (click)="unlockUser(user)"
+                    class="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500 text-emerald-500 hover:text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all hover-scale shrink-0 flex items-center gap-1.5">
+              <app-btn-spinner *ngIf="guard.isBusy('unlock:' + user._id)"></app-btn-spinner>
+              {{ guard.isBusy('unlock:' + user._id) ? 'Unlocking...' : 'Unlock' }}
             </button>
           </div>
 

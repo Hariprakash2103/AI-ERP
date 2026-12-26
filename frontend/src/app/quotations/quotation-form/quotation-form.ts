@@ -1,9 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
 import { QuotationService } from '../quotations';
 import { ProductService } from '../../inventory/product';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 type Item = {
   product: string;   // product _id
@@ -15,13 +19,17 @@ type Item = {
 @Component({
   selector: 'app-quotation-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './quotation-form.html',
   styleUrls: ['./quotation-form.css']
 })
-export class QuotationFormComponent implements OnInit {
+export class QuotationFormComponent implements OnInit, OnDestroy {
   isEdit = false;
   id: string | null = null;
+  loading = false;
+  errorMsg = '';
+  guard!: RequestGuard;
+  private destroy$ = new Subject<void>();
 
   products: any[] = [];
 
@@ -42,52 +50,79 @@ export class QuotationFormComponent implements OnInit {
     private qs: QuotationService,
     private ps: ProductService,
     private route: ActivatedRoute,
-    private router: Router
-  ) {}
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
+    this.loading = true;
     // Load products first so we can map prices on edit load
-    this.ps.getProducts().subscribe((prods: any[]) => {
-      this.products = prods || [];
+    this.ps.getProducts().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (prods: any[]) => {
+        this.products = prods || [];
 
-      this.id = this.route.snapshot.paramMap.get('id');
-      this.isEdit = !!this.id;
+        this.id = this.route.snapshot.paramMap.get('id');
+        this.isEdit = !!this.id;
 
-      if (this.isEdit && this.id) {
-        this.qs.getQuotation(this.id).subscribe(q => {
-          // Normalize incoming quotation
-          this.quotation = {
-            customerName: q.customerName || '',
-            customerEmail: q.customerEmail || '',
-            customerPhone: q.customerPhone || '',
-            validityDays: q.validityDays ?? 30,
-            notes: q.notes || '',
-            discountPercent: Number(q.discountPercent || 0),
-            subtotal: Number(q.subtotal || 0),
-            discountAmount: Number(q.discountAmount || 0),
-            grandTotal: Number(q.grandTotal || 0),
-            items: (q.items || []).map((it: any) => ({
-              // If backend populated items.product, it may be object; normalize to id
-              product: typeof it.product === 'object' ? it.product?._id : it.product,
-              qty: Number(it.qty || 0),
-              // Prefer stored price; if missing, infer from product list (rate or price)
-              price:
-                it.price != null
-                  ? Number(it.price)
-                  : this.findProductPrice(typeof it.product === 'object' ? it.product?._id : it.product),
-              lineTotal: Number(it.lineTotal || 0)
-            }))
-          };
+        if (this.isEdit && this.id) {
+          this.qs.getQuotation(this.id).pipe(takeUntil(this.destroy$)).subscribe({
+            next: (q) => {
+              // Normalize incoming quotation
+              this.quotation = {
+                customerName: q.customerName || '',
+                customerEmail: q.customerEmail || '',
+                customerPhone: q.customerPhone || '',
+                validityDays: q.validityDays ?? 30,
+                notes: q.notes || '',
+                discountPercent: Number(q.discountPercent || 0),
+                subtotal: Number(q.subtotal || 0),
+                discountAmount: Number(q.discountAmount || 0),
+                grandTotal: Number(q.grandTotal || 0),
+                items: (q.items || []).map((it: any) => ({
+                  // If backend populated items.product, it may be object; normalize to id
+                  product: typeof it.product === 'object' ? it.product?._id : it.product,
+                  qty: Number(it.qty || 0),
+                  // Prefer stored price; if missing, infer from product list (rate or price)
+                  price:
+                    it.price != null
+                      ? Number(it.price)
+                      : this.findProductPrice(typeof it.product === 'object' ? it.product?._id : it.product),
+                  lineTotal: Number(it.lineTotal || 0)
+                }))
+              };
 
-          // Ensure prices are correct for each row (in case product pricing changed)
-          this.quotation.items.forEach((_: any, i: number) => this.ensurePriceFromCatalog(i));
-          this.recalcAll();
-        });
-      } else {
-        // New quotation: start with one empty row
-        this.addItem();
+              // Ensure prices are correct for each row (in case product pricing changed)
+              this.quotation.items.forEach((_: any, i: number) => this.ensurePriceFromCatalog(i));
+              this.recalcAll();
+              this.loading = false;
+              this.cdr.markForCheck();
+            },
+            error: (err) => {
+              this.loading = false;
+              this.errorMsg = err?.error?.error || 'Failed to load quotation';
+              this.cdr.markForCheck();
+            }
+          });
+        } else {
+          // New quotation: start with one empty row
+          this.addItem();
+          this.loading = false;
+          this.cdr.markForCheck();
+        }
+      },
+      error: (err) => {
+        this.loading = false;
+        this.errorMsg = err?.error?.error || 'Failed to load products';
+        this.cdr.markForCheck();
       }
     });
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   /** Safely get product price from catalog: prefer `rate`, fallback to `price`, else 0 */
@@ -159,15 +194,33 @@ export class QuotationFormComponent implements OnInit {
   }
 
   save() {
+    if (this.guard.isBusy('save') || this.loading) return;
+    this.errorMsg = '';
+
+    const customerName = String(this.quotation.customerName || '').trim();
+    const customerEmail = String(this.quotation.customerEmail || '').trim();
+    if (!customerName || !customerEmail) {
+      this.errorMsg = 'Please enter customer name and email.';
+      return;
+    }
+
+    const validItems = (this.quotation.items || []).filter(
+      (it: Item) => it.product && Number(it.qty) > 0
+    );
+    if (!validItems.length) {
+      this.errorMsg = 'Please add at least one product with quantity greater than 0.';
+      return;
+    }
+
     const payload = {
-      customerName: this.quotation.customerName,
-      customerEmail: this.quotation.customerEmail,
+      customerName,
+      customerEmail,
       customerPhone: this.quotation.customerPhone,
       validityDays: Number(this.quotation.validityDays || 30),
       notes: this.quotation.notes || '',
       discountPercent: Number(this.quotation.discountPercent || 0),
       // send only necessary fields; backend will recompute totals
-      items: (this.quotation.items || []).map((it: Item) => ({
+      items: validItems.map((it: Item) => ({
         product: it.product,
         qty: Number(it.qty || 0),
         price: Number(it.price || 0)
@@ -178,9 +231,12 @@ export class QuotationFormComponent implements OnInit {
       ? this.qs.updateQuotation(this.id, payload)
       : this.qs.addQuotation(payload);
 
-    obs.subscribe({
+    this.guard.run('save', obs).subscribe({
       next: () => this.router.navigate(['/quotations']),
-      error: (e) => alert('Save failed: ' + (e?.error?.error || 'Unknown error'))
+      error: (e) => {
+        this.errorMsg = 'Save failed: ' + (e?.error?.error || 'Unknown error');
+        this.cdr.markForCheck();
+      }
     });
   }
 }

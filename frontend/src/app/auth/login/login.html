@@ -23,7 +23,7 @@
       <div class="input-group">
         <input type="password" placeholder="Password" [(ngModel)]="password" name="password" required>
       </div>
-      <button type="submit" class="btn" [disabled]="loggingIn">
+      <button type="submit" class="btn" appNoDoubleClick [appNoDoubleClickBusy]="loggingIn">
         <span *ngIf="!loggingIn">Login</span>
         <span *ngIf="loggingIn" class="btn-loading">
           <span class="btn-spinner" aria-hidden="true"></span>

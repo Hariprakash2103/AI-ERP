@@ -1,24 +1,31 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgxPaginationModule } from 'ngx-pagination';
+import { Subscription } from 'rxjs';
 import { UseditemsService } from '../useditems';
 import { Router, RouterModule } from '@angular/router';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-usedproduct-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgxPaginationModule, RouterModule],
+  imports: [CommonModule, FormsModule, NgxPaginationModule, RouterModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './usedproduct-list.html',
   styleUrls: ['./usedproduct-list.css']
 })
-export class UsedproductListComponent implements OnInit {
+export class UsedproductListComponent implements OnInit, OnDestroy {
   usedItems: any[] = [];
   filteredItems: any[] = [];
 
   searchTerm: string = '';
   selectedCategories: string[] = [];
   sortDirection: 'asc' | 'desc' = 'asc';
+  errorMsg = '';
+  guard!: RequestGuard;
+  private loadSub?: Subscription;
 
   // edit mode
   editIndex: number | null = null;
@@ -28,16 +35,35 @@ export class UsedproductListComponent implements OnInit {
   page: number = 1;
   pageSize: number = 5;
 
-  constructor(private usedService: UseditemsService, private router: Router) {}
+  constructor(
+    private usedService: UseditemsService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
     this.loadItems();
   }
 
+  ngOnDestroy() {
+    this.loadSub?.unsubscribe();
+  }
+
   loadItems() {
-    this.usedService.getUsedItems().subscribe((res: any) => {
-      this.usedItems = res;
-      this.applyFilters();
+    this.loadSub?.unsubscribe();
+    this.errorMsg = '';
+    this.loadSub = this.usedService.getUsedItems().subscribe({
+      next: (res: any) => {
+        this.usedItems = res;
+        this.applyFilters();
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.errorMsg = err?.error?.error || 'Failed to load used products';
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -89,8 +115,12 @@ export class UsedproductListComponent implements OnInit {
 
   // inline edit
   enableEdit(i: number, item: any) {
+    this.errorMsg = '';
     this.editIndex = i;
-    this.editData = { ...item };
+    this.editData = {
+      ...item,
+      product: item.product ? { ...item.product } : {}
+    };
   }
 
   cancelEdit() {
@@ -99,22 +129,46 @@ export class UsedproductListComponent implements OnInit {
   }
 
   saveEdit(item: any) {
-  const payload = {
-    productId: this.editData.product._id, // productId required by backend
-    qty: this.editData.qty
-  };
-  this.usedService.updateUsedItem(item._id, payload).subscribe(() => {
-    this.loadItems();
-    this.cancelEdit();
-  });
-}
+    const key = 'save:' + item._id;
+    if (this.guard.isBusy(key)) return;
+    this.errorMsg = '';
 
+    if (!this.editData?.product?._id || Number(this.editData.qty) <= 0) {
+      this.errorMsg = 'Please enter a valid quantity greater than 0.';
+      return;
+    }
+
+    const payload = {
+      productId: this.editData.product._id, // productId required by backend
+      qty: Number(this.editData.qty)
+    };
+    this.guard.run(key, this.usedService.updateUsedItem(item._id, payload)).subscribe({
+      next: () => {
+        this.cancelEdit();
+        this.loadItems();
+      },
+      error: (err) => {
+        this.errorMsg = err?.error?.error || 'Failed to update used product';
+        this.cdr.markForCheck();
+      }
+    });
+  }
 
   deleteUsedProduct(id: string) {
+    const key = 'delete:' + id;
+    if (this.guard.isBusy(key)) return;
     if (confirm('Are you sure you want to delete this used item?')) {
-      this.usedService.deleteUsedItem(id).subscribe(() => {
-        this.usedItems = this.usedItems.filter(u => u._id !== id);
-        this.applyFilters();
+      this.errorMsg = '';
+      this.guard.run(key, this.usedService.deleteUsedItem(id)).subscribe({
+        next: () => {
+          this.usedItems = this.usedItems.filter(u => u._id !== id);
+          this.applyFilters();
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          this.errorMsg = err?.error?.error || 'Failed to delete used product';
+          this.cdr.markForCheck();
+        }
       });
     }
   }

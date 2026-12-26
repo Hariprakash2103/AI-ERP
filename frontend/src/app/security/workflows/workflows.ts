@@ -4,6 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { RbacService } from '../../services/rbac.service';
 import { AuthService } from '../../auth/auth';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 import { 
   LucideAngularModule, CheckSquare, Plus, Check, X, 
   Trash2, AlertTriangle, 
@@ -13,7 +16,7 @@ import {
 @Component({
   selector: 'app-workflow-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './workflows.html',
   styleUrl: './workflows.css'
 })
@@ -21,6 +24,7 @@ export class WorkflowListComponent implements OnInit {
   private rbacService = inject(RbacService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  guard = new RequestGuard(this.cdr);
 
   readonly icons = {
     CheckSquare, Plus, Check, X, Trash2,
@@ -111,6 +115,7 @@ export class WorkflowListComponent implements OnInit {
   }
 
   submitAdjustmentRequest() {
+    if (this.guard.isBusy('adjust')) return;
     if (!this.selectedProductId || this.newQty < 0 || !this.adjustmentReason.trim()) {
       alert('Please select product, quantity and provide adjustment reason.');
       return;
@@ -121,7 +126,7 @@ export class WorkflowListComponent implements OnInit {
       newQty: this.newQty
     };
 
-    this.rbacService.createWorkflowRequest('STOCK_ADJUSTMENT', details, this.adjustmentReason).subscribe({
+    this.guard.run('adjust', this.rbacService.createWorkflowRequest('STOCK_ADJUSTMENT', details, this.adjustmentReason)).subscribe({
       next: () => {
         alert('Stock adjustment request submitted successfully for manager approval.');
         this.showAdjustmentModal = false;
@@ -141,24 +146,26 @@ export class WorkflowListComponent implements OnInit {
   }
 
   closeCommentModal() {
+    if (this.guard.isBusy('action')) return;
     this.commentModal.show = false;
   }
 
   submitAction() {
+    if (this.guard.isBusy('action')) return;
     const { workflowId, action, comment } = this.commentModal;
     
     if (action === 'APPROVE') {
-      this.rbacService.approveWorkflow(workflowId, comment).subscribe({
+      this.guard.run('action', this.rbacService.approveWorkflow(workflowId, comment)).subscribe({
         next: () => {
-          this.closeCommentModal();
+          this.commentModal.show = false;
           this.loadWorkflows();
         },
         error: (err) => alert(err.error?.error || 'Approval failed')
       });
     } else {
-      this.rbacService.rejectWorkflow(workflowId, comment).subscribe({
+      this.guard.run('action', this.rbacService.rejectWorkflow(workflowId, comment)).subscribe({
         next: () => {
-          this.closeCommentModal();
+          this.commentModal.show = false;
           this.loadWorkflows();
         },
         error: (err) => alert(err.error?.error || 'Rejection failed')
@@ -167,8 +174,10 @@ export class WorkflowListComponent implements OnInit {
   }
 
   cancelWorkflow(id: string) {
+    const key = 'cancel:' + id;
+    if (this.guard.isBusy(key)) return;
     if (!confirm('Are you sure you want to cancel your approval request?')) return;
-    this.rbacService.cancelWorkflow(id).subscribe({
+    this.guard.run(key, this.rbacService.cancelWorkflow(id)).subscribe({
       next: () => {
         this.loadWorkflows();
       },

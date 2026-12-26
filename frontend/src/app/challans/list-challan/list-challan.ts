@@ -1,11 +1,15 @@
 // challans/list-challan.component.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { ChallanService } from '../challan';
 import { BusinessSettingsService } from '../../services/business-settings.service';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -13,11 +17,11 @@ import autoTable from 'jspdf-autotable';
 @Component({
   selector: 'app-challan-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgxPaginationModule, DatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, NgxPaginationModule, DatePipe, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './list-challan.html',
   styleUrls: ['./list-challan.css']
 })
-export class ChallanListComponent implements OnInit {
+export class ChallanListComponent implements OnInit, OnDestroy {
   challans: any[] = [];
   total = 0;
   page = 1;
@@ -25,26 +29,41 @@ export class ChallanListComponent implements OnInit {
   pageSizes = [5, 10, 25, 50];
   search = '';
   loading = false;
+  private loadSub?: Subscription;
+  readonly guard: RequestGuard;
 
   constructor(
     private svc: ChallanService,
     private router: Router,
-    private businessSettings: BusinessSettingsService
-  ) {}
+    private businessSettings: BusinessSettingsService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit(): void {
     this.load();
   }
 
+  ngOnDestroy(): void {
+    this.loadSub?.unsubscribe();
+  }
+
   load() {
+    this.loadSub?.unsubscribe();
     this.loading = true;
-    this.svc.list(this.page, this.pageSize, this.search).subscribe({
+    this.loadSub = this.svc.list(this.page, this.pageSize, this.search).subscribe({
       next: (res: any) => {
         this.challans = res.challans || [];
         this.total = res.total || 0;
         this.loading = false;
+        this.cdr.detectChanges();
       },
-      error: () => (this.loading = false)
+      error: (err) => {
+        console.error('[ChallanList] Failed to load challans:', err);
+        this.loading = false;
+        this.cdr.detectChanges();
+      }
     });
   }
 
@@ -72,8 +91,16 @@ export class ChallanListComponent implements OnInit {
   }
 
   del(c: any) {
+    const key = 'delete:' + c._id;
+    if (this.guard.isBusy(key)) return;
     if (!confirm(`Delete challan ${c.challanNo || c._id}?`)) return;
-    this.svc.delete(c._id).subscribe(() => this.load());
+    this.guard.run(key, this.svc.delete(c._id)).subscribe({
+      next: () => this.load(),
+      error: (err) => {
+        console.error('[ChallanList] Delete failed:', err);
+        alert(err?.error?.error || err?.error?.message || 'Failed to delete challan.');
+      }
+    });
   }
 
   // === PDF Download ===

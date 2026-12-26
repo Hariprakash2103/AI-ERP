@@ -103,10 +103,15 @@
           </button>
 
           <!-- Cancel request options (Only for original requester) -->
-          <button *ngIf="wf.requestedBy?._id === currentUserId" (click)="cancelWorkflow(wf._id)" 
+          <button *ngIf="wf.requestedBy?._id === currentUserId"
+                  type="button"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('cancel:' + wf._id)"
+                  (click)="cancelWorkflow(wf._id)" 
                   class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4.5 py-2.5 border border-border text-xs font-black uppercase tracking-wider rounded-xl hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 transition-all">
-            <lucide-icon [img]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
-            Cancel Request
+            <app-btn-spinner *ngIf="guard.isBusy('cancel:' + wf._id)"></app-btn-spinner>
+            <lucide-icon *ngIf="!guard.isBusy('cancel:' + wf._id)" [img]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
+            {{ guard.isBusy('cancel:' + wf._id) ? 'Cancelling...' : 'Cancel Request' }}
           </button>
         </ng-container>
 
@@ -129,7 +134,7 @@
 
   <!-- STOCK ADJUSTMENT CREATION MODAL -->
   <div *ngIf="showAdjustmentModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="showAdjustmentModal = false"></div>
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" (click)="!guard.isBusy('adjust') && (showAdjustmentModal = false)"></div>
     
     <div class="relative bg-surface border border-border w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-scale-in p-6 space-y-6">
       <div>
@@ -137,36 +142,42 @@
         <p class="text-xs text-textSecondary font-semibold">Submit a manual inventory level override to managers for approval.</p>
       </div>
 
-      <div class="space-y-4">
-        <div class="space-y-2">
-          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Select Product</label>
-          <select [(ngModel)]="selectedProductId" 
-                  class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
-            <option value="">Choose item...</option>
-            <option *ngFor="let p of products" [value]="p._id">{{ p.itemName }} (Current Stock: {{ p.qty }} units)</option>
-          </select>
-        </div>
-        
-        <div class="space-y-2">
-          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Proposed Stock Quantity</label>
-          <input type="number" [(ngModel)]="newQty" min="0" placeholder="0" 
-                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+      <form (ngSubmit)="submitAdjustmentRequest()" novalidate class="space-y-6">
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Select Product</label>
+            <select name="selectedProductId" [(ngModel)]="selectedProductId" 
+                    class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+              <option value="">Choose item...</option>
+              <option *ngFor="let p of products" [value]="p._id">{{ p.itemName }} (Current Stock: {{ p.qty }} units)</option>
+            </select>
+          </div>
+          
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Proposed Stock Quantity</label>
+            <input type="number" name="newQty" [(ngModel)]="newQty" min="0" placeholder="0" 
+                   class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Adjustment Reason</label>
+            <textarea name="adjustmentReason" [(ngModel)]="adjustmentReason" placeholder="Explain physical stock discrepancy..." rows="3"
+                      class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
+          </div>
         </div>
 
-        <div class="space-y-2">
-          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Adjustment Reason</label>
-          <textarea [(ngModel)]="adjustmentReason" placeholder="Explain physical stock discrepancy..." rows="3"
-                    class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
+        <div class="flex gap-4">
+          <button type="button" [disabled]="guard.isBusy('adjust')" (click)="showAdjustmentModal = false" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all disabled:opacity-50">Cancel</button>
+          <button type="submit"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('adjust')"
+                  [appNoDoubleClickDisabled]="!selectedProductId || newQty < 0 || !adjustmentReason"
+                  class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all flex items-center justify-center gap-1.5">
+            <app-btn-spinner *ngIf="guard.isBusy('adjust')"></app-btn-spinner>
+            {{ guard.isBusy('adjust') ? 'Submitting...' : 'Request Adjustment' }}
+          </button>
         </div>
-      </div>
-
-      <div class="flex gap-4">
-        <button (click)="showAdjustmentModal = false" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
-        <button (click)="submitAdjustmentRequest()" [disabled]="!selectedProductId || newQty < 0 || !adjustmentReason"
-                class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
-          Request Adjustment
-        </button>
-      </div>
+      </form>
     </div>
   </div>
 
@@ -182,20 +193,25 @@
         <p class="text-xs text-textSecondary font-semibold">Provide feedback details for this access log.</p>
       </div>
 
-      <div class="space-y-2">
-        <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Decision Comment</label>
-        <textarea [(ngModel)]="commentModal.comment" placeholder="Optional. Write review details..." rows="3"
-                  class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
-      </div>
+      <form (ngSubmit)="submitAction()" novalidate class="space-y-6">
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">Decision Comment</label>
+          <textarea name="decisionComment" [(ngModel)]="commentModal.comment" placeholder="Optional. Write review details..." rows="3"
+                    class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"></textarea>
+        </div>
 
-      <div class="flex gap-4">
-        <button (click)="closeCommentModal()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
-        <button (click)="submitAction()" 
-                [ngClass]="commentModal.action === 'APPROVE' ? 'bg-emerald-500 shadow-emerald-500/30' : 'bg-red-500 shadow-red-500/30'"
-                class="flex-1 py-3 text-white text-sm font-black rounded-2xl shadow-premium hover-scale transition-all">
-          Confirm Decision
-        </button>
-      </div>
+        <div class="flex gap-4">
+          <button type="button" [disabled]="guard.isBusy('action')" (click)="closeCommentModal()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all disabled:opacity-50">Cancel</button>
+          <button type="submit"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('action')"
+                  [ngClass]="commentModal.action === 'APPROVE' ? 'bg-emerald-500 shadow-emerald-500/30' : 'bg-red-500 shadow-red-500/30'"
+                  class="flex-1 py-3 text-white text-sm font-black rounded-2xl shadow-premium hover-scale transition-all flex items-center justify-center gap-1.5">
+            <app-btn-spinner *ngIf="guard.isBusy('action')"></app-btn-spinner>
+            {{ guard.isBusy('action') ? 'Processing...' : 'Confirm Decision' }}
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

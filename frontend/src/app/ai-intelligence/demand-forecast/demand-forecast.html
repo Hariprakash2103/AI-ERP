@@ -22,10 +22,13 @@
         <option [ngValue]="60">Next 60 Days</option>
         <option [ngValue]="90">Next 90 Days</option>
       </select>
-      <button *appCan="'forecast.run'" (click)="generate()" [disabled]="generating"
+      <button *appCan="'forecast.run'" type="button" (click)="generate()"
+        appNoDoubleClick
+        [appNoDoubleClickBusy]="generating"
         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 disabled:opacity-50">
-        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
-        {{ generating ? 'Running...' : 'Generate Forecasts' }}
+        <app-btn-spinner *ngIf="generating"></app-btn-spinner>
+        <lucide-icon *ngIf="!generating" [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        {{ generating ? 'Generating...' : 'Generate Forecasts' }}
       </button>
     </div>
   </div>

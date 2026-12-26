@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["angular:styles/component:css;484e2105353895f2770ee4e64b2234e3e85bd754776b3d9c979bbfde4737671d;C:/Users/harih/Downloads/Inventory_Check-main/Inventory_Check-main/frontend/src/app/shared/btn-spinner.component.ts"],
+  "sourcesContent": ["\n    :host {\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      flex-shrink: 0;\n    }\n  "],
+  "mappings": ";AACI;AACE,WAAS;AACT,eAAa;AACb,mBAAiB;AACjB,eAAa;AACf;",
+  "names": []
+}

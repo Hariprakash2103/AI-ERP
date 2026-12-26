@@ -1,9 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { Router, RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { WastedItemService } from '../wasteditem';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 type SortField = '' | 'qty' | 'date' | 'category';
 type SortDir = 'asc' | 'desc';
@@ -11,14 +15,17 @@ type SortDir = 'asc' | 'desc';
 @Component({
   selector: 'app-wasteditem-list',
   standalone: true,
-  imports: [CommonModule, DatePipe, FormsModule, NgxPaginationModule, RouterModule],
+  imports: [CommonModule, DatePipe, FormsModule, NgxPaginationModule, RouterModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './wasteditem-list.html',
   styleUrls: ['./wasteditem-list.css']
 })
-export class WastedItemListComponent implements OnInit {
+export class WastedItemListComponent implements OnInit, OnDestroy {
   wastedItems: any[] = [];
   filteredItems: any[] = [];
   editingItemId: string | null = null;
+  errorMsg = '';
+  guard!: RequestGuard;
+  private loadSub?: Subscription;
 
   categories: string[] = [];
   selectedCategories: string[] = [];
@@ -31,18 +38,37 @@ export class WastedItemListComponent implements OnInit {
   page: number = 1;
   itemsPerPage: number = 5;
 
-  constructor(private wastedItemService: WastedItemService, private router: Router) {}
+  constructor(
+    private wastedItemService: WastedItemService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit(): void {
     this.loadItems();
   }
 
+  ngOnDestroy(): void {
+    this.loadSub?.unsubscribe();
+  }
+
   loadItems() {
-    this.wastedItemService.getWastedItems().subscribe(data => {
-      this.wastedItems = data;
-      this.filteredItems = [...this.wastedItems];
-      this.categories = [...new Set(this.wastedItems.map(i => i.category))];
-      this.applyFilters();
+    this.loadSub?.unsubscribe();
+    this.errorMsg = '';
+    this.loadSub = this.wastedItemService.getWastedItems().subscribe({
+      next: data => {
+        this.wastedItems = data;
+        this.filteredItems = [...this.wastedItems];
+        this.categories = [...new Set(this.wastedItems.map(i => i.category))];
+        this.applyFilters();
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.errorMsg = err?.error?.error || 'Failed to load wasted items';
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -52,30 +78,53 @@ export class WastedItemListComponent implements OnInit {
   }
 
   deleteItem(id: string) {
+    const key = 'delete:' + id;
+    if (this.guard.isBusy(key)) return;
     if (confirm('Delete this wasted item?')) {
-      this.wastedItemService.deleteWastedItem(id).subscribe(() => this.loadItems());
+      this.errorMsg = '';
+      this.guard.run(key, this.wastedItemService.deleteWastedItem(id)).subscribe({
+        next: () => this.loadItems(),
+        error: err => {
+          this.errorMsg = err?.error?.error || 'Failed to delete wasted item';
+          this.cdr.markForCheck();
+        }
+      });
     }
   }
 
   // ✏️ Inline edit
   startEdit(item: any) {
+    this.errorMsg = '';
     this.editingItemId = item._id;
   }
 
   saveEdit(item: any) {
+    const key = 'save:' + item._id;
+    if (this.guard.isBusy(key)) return;
+    this.errorMsg = '';
+
+    if (Number(item.wastedQty) <= 0) {
+      this.errorMsg = 'Wasted quantity must be greater than 0.';
+      return;
+    }
+
     // 🔒 Do NOT send/modify `date` — keep original
     const payload = {
       productId: item.product._id,
-      wastedQty: item.wastedQty,
+      wastedQty: Number(item.wastedQty),
       category: item.category
     };
 
-    this.wastedItemService.updateWastedItem(item._id, payload).subscribe({
+    this.guard.run(key, this.wastedItemService.updateWastedItem(item._id, payload)).subscribe({
       next: () => {
         this.editingItemId = null;
         this.loadItems();
       },
-      error: err => console.error('Update failed', err)
+      error: err => {
+        console.error('Update failed', err);
+        this.errorMsg = err?.error?.error || 'Failed to update wasted item';
+        this.cdr.markForCheck();
+      }
     });
   }
 

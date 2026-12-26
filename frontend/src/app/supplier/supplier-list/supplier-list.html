@@ -26,6 +26,10 @@
     </label>
   </div>
 
+  <div *ngIf="errorMsg" style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+    {{ errorMsg }}
+  </div>
+
   <div *ngIf="loading" class="loading">⏳ Loading suppliers...</div>
 
   <div class="table-wrapper" *ngIf="!loading && filteredSuppliers.length > 0">
@@ -50,26 +54,47 @@
             <td>{{ supplier.gstNo }}</td>
             <td>{{ supplier.leadTimeDays !== null && supplier.leadTimeDays !== undefined ? supplier.leadTimeDays + ' d' : 'Unconfigured' }}</td>
             <td>
-              <button *appCan="'supplier.update'" class="btn update" (click)="startEdit(supplier)">
+              <button
+                *appCan="'supplier.update'"
+                type="button"
+                class="btn update"
+                [disabled]="guard.isBusy('delete:' + supplier._id)"
+                (click)="startEdit(supplier)"
+              >
                 ✏️ Update
               </button>
-              <button *appCan="'supplier.delete'" class="btn delete" (click)="deleteSupplier(supplier._id)">
-                🗑 Delete
+              <button
+                *appCan="'supplier.delete'"
+                type="button"
+                class="btn delete app-btn-inline"
+                appNoDoubleClick
+                [appNoDoubleClickBusy]="guard.isBusy('delete:' + supplier._id)"
+                (click)="deleteSupplier(supplier._id)"
+              >
+                <app-btn-spinner *ngIf="guard.isBusy('delete:' + supplier._id)"></app-btn-spinner>
+                {{ guard.isBusy('delete:' + supplier._id) ? 'Deleting...' : '🗑 Delete' }}
               </button>
             </td>
           </ng-container>
 
           <!-- Edit mode -->
           <ng-template #editRow>
-            <td><input [(ngModel)]="editData.name" /></td>
-            <td><input [(ngModel)]="editData.contact" /></td>
-            <td><input [(ngModel)]="editData.gstNo" /></td>
-            <td><input type="number" min="0" placeholder="Days" [(ngModel)]="editData.leadTimeDays" /></td>
+            <td><input [(ngModel)]="editData.name" (keydown.enter)="$event.preventDefault(); saveUpdate(supplier._id)" /></td>
+            <td><input [(ngModel)]="editData.contact" (keydown.enter)="$event.preventDefault(); saveUpdate(supplier._id)" /></td>
+            <td><input [(ngModel)]="editData.gstNo" (keydown.enter)="$event.preventDefault(); saveUpdate(supplier._id)" /></td>
+            <td><input type="number" min="0" placeholder="Days" [(ngModel)]="editData.leadTimeDays" (keydown.enter)="$event.preventDefault(); saveUpdate(supplier._id)" /></td>
             <td>
-              <button class="btn save" (click)="saveUpdate(supplier._id)">
-                💾 Save
+              <button
+                type="button"
+                class="btn save app-btn-inline"
+                appNoDoubleClick
+                [appNoDoubleClickBusy]="guard.isBusy('save:' + supplier._id)"
+                (click)="saveUpdate(supplier._id)"
+              >
+                <app-btn-spinner *ngIf="guard.isBusy('save:' + supplier._id)"></app-btn-spinner>
+                {{ guard.isBusy('save:' + supplier._id) ? 'Saving...' : '💾 Save' }}
               </button>
-              <button class="btn cancel" (click)="cancelEdit()">
+              <button type="button" class="btn cancel" [disabled]="guard.isBusy('save:' + supplier._id)" (click)="cancelEdit()">
                 ❌ Cancel
               </button>
             </td>

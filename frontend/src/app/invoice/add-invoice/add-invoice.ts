@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { InvoiceService } from '../invoice';
@@ -6,11 +6,14 @@ import { ProductService } from '../../inventory/product';
 import { Router, RouterModule } from '@angular/router';
 import { ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/library';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-add-invoice',
   standalone: true,
-  imports: [FormsModule, CommonModule, ZXingScannerModule, RouterModule],
+  imports: [FormsModule, CommonModule, ZXingScannerModule, RouterModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './add-invoice.html',
   styleUrls: ['./add-invoice.css']
 })
@@ -37,12 +40,18 @@ toggleScanner() {
 
   // Supported barcode formats
   formats: BarcodeFormat[] = [BarcodeFormat.EAN_13, BarcodeFormat.CODE_128];
+  nonSubmitSearchFocused = false;
+  submitBtnClicked = false;
+  readonly guard: RequestGuard;
 
   constructor(
     private service: InvoiceService,
     private productService: ProductService,
-    private router: Router
-  ) {}
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
      this.beep.load();
@@ -143,23 +152,57 @@ processBarcode(code: string) {
     this.invoice.products.splice(index, 1);
   }
 
+  onFormSubmit() {
+    const fromBtn = this.submitBtnClicked;
+    this.submitBtnClicked = false;
+    const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const activeName = active?.getAttribute('name') || '';
+    if (
+      !fromBtn &&
+      (this.nonSubmitSearchFocused ||
+        activeName === 'barcodeValue' ||
+        activeName.startsWith('itemName-'))
+    ) {
+      return;
+    }
+    this.save();
+  }
+
   save() {
-  const invoiceToSave = { ...this.invoice };
-  invoiceToSave.products = invoiceToSave.products.map((p: any) => {
-    const base = p.qty * p.rate;
-    const gst = base * 0.18;
-    return {
-      productId: p.productId || null,
-      itemName: p.itemName,
-      hsn: p.hsn || '',
-      qty: p.qty,
-      rate: p.rate,
-      gst,
-      totalValue: base + gst
-    };
-  });
-  this.service.addInvoice(invoiceToSave).subscribe(() => this.router.navigate(['/invoices']));
-}
+    if (this.guard.isBusy('save')) return;
+
+    if (!String(this.invoice.name || '').trim()) {
+      alert('Customer Name is required.');
+      return;
+    }
+    if (!String(this.invoice.email || '').trim()) {
+      alert('Customer Email is required.');
+      return;
+    }
+
+    const invoiceToSave = { ...this.invoice };
+    invoiceToSave.products = invoiceToSave.products.map((p: any) => {
+      const base = p.qty * p.rate;
+      const gst = base * 0.18;
+      return {
+        productId: p.productId || null,
+        itemName: p.itemName,
+        hsn: p.hsn || '',
+        qty: p.qty,
+        rate: p.rate,
+        gst,
+        totalValue: base + gst
+      };
+    });
+
+    this.guard.run('save', this.service.addInvoice(invoiceToSave)).subscribe({
+      next: () => this.router.navigate(['/invoices']),
+      error: (err) => {
+        console.error('[AddInvoice] Save failed:', err);
+        alert(err?.error?.error || err?.error?.message || 'Failed to save invoice.');
+      }
+    });
+  }
 
 
   // Filter products for dropdown as user types

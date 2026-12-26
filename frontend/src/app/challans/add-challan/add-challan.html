@@ -1,12 +1,12 @@
-<div class="challan-form">
-  <button [routerLink]="['/challans']" class="btn back">Back</button>
+<form class="challan-form" (ngSubmit)="save()">
+  <button type="button" [routerLink]="['/challans']" class="btn back">Back</button>
 
   <h2 class="form-title">{{ isEdit ? 'Edit Challan' : 'New Challan' }}</h2>
 
   <!-- Date -->
   <div class="form-group">
     <label for="date">Date</label>
-    <input id="date" type="date" [(ngModel)]="challan.date" />
+    <input id="date" name="date" type="date" [(ngModel)]="challan.date" [disabled]="isSaving" />
   </div>
 
   <!-- Items -->
@@ -34,7 +34,9 @@
 
           <input
             type="text"
+            [name]="'desc-' + i"
             [(ngModel)]="it.description"
+            [disabled]="isSaving"
             placeholder="Item description">
 
         </td>
@@ -45,7 +47,9 @@
 
           <input
             type="number"
+            [name]="'qty-' + i"
             [(ngModel)]="it.quantity"
+            [disabled]="isSaving"
             placeholder="0">
 
         </td>
@@ -55,6 +59,7 @@
           <button
             type="button"
             class="btn-danger remove-btn"
+            [disabled]="isSaving"
             (click)="removeItem(i)">
             🗑 Remove
           </button>
@@ -68,7 +73,7 @@
   </table>
 
 </div>
-    <button (click)="addItem()" type="button" class="btn-secondary">+ Add Item</button>
+    <button (click)="addItem()" type="button" [disabled]="isSaving" class="btn-secondary">+ Add Item</button>
   </fieldset>
 
   <!-- Signatures -->
@@ -76,17 +81,20 @@
     <legend>Signatures</legend>
     <div class="form-group">
       <label for="authorizedBy">Authorized By</label>
-      <input id="authorizedBy" placeholder="Enter authority name" [(ngModel)]="challan.footer.authorizedBy" />
+      <input id="authorizedBy" name="authorizedBy" placeholder="Enter authority name" [(ngModel)]="challan.footer.authorizedBy" [disabled]="isSaving" />
     </div>
     <div class="form-group">
       <label for="receivedBy">Received By</label>
-      <input id="receivedBy" placeholder="Enter receiver name" [(ngModel)]="challan.footer.receivedBy" />
+      <input id="receivedBy" name="receivedBy" placeholder="Enter receiver name" [(ngModel)]="challan.footer.receivedBy" [disabled]="isSaving" />
     </div>
   </fieldset>
 
   <!-- Actions -->
   <div class="form-actions">
-    <button (click)="save()" class="btn-primary">Save</button>
-    <button (click)="cancel()" type="button" class="btn-light">Cancel</button>
+    <button type="submit" appNoDoubleClick [appNoDoubleClickBusy]="isSaving" class="btn-primary app-btn-inline">
+      <app-btn-spinner *ngIf="isSaving"></app-btn-spinner>
+      <span>{{ isSaving ? (isEdit ? 'Updating...' : 'Saving...') : (isEdit ? 'Update' : 'Save') }}</span>
+    </button>
+    <button (click)="cancel()" type="button" [disabled]="isSaving" class="btn-light">Cancel</button>
   </div>
-</div>
+</form>

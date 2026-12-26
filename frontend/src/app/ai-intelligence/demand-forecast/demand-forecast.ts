@@ -6,14 +6,16 @@ import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartOptions, registerables } from 'chart.js';
 import { LucideAngularModule, TrendingUp, Play, RefreshCw, Info, BarChart2 } from 'lucide-angular';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, finalize } from 'rxjs/operators';
 import { AiIntelligenceService } from '../ai-intelligence.service';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
 
 @Component({
   selector: 'app-demand-forecast',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, BaseChartDirective, LucideAngularModule, CanDirective],
+  imports: [CommonModule, FormsModule, RouterModule, BaseChartDirective, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './demand-forecast.html'
 })
 export class DemandForecastComponent implements OnInit {
@@ -85,21 +87,27 @@ export class DemandForecastComponent implements OnInit {
   }
 
   generate(): void {
+    if (this.generating) return;
     this.generating = true;
     this.message = '';
     this.error = '';
-    this.aiService.generateForecasts(this.horizonDays, this.granularity).subscribe({
-      next: (res) => {
-        this.message = res.message || 'Forecasts updated.';
-        this.generating = false;
-        this.loadData();
-      },
-      error: (err) => {
-        this.error = err?.error?.error || 'Failed to generate forecasts.';
-        this.generating = false;
-        this.cdr.detectChanges();
-      }
-    });
+    this.aiService
+      .generateForecasts(this.horizonDays, this.granularity)
+      .pipe(
+        finalize(() => {
+          this.generating = false;
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: (res) => {
+          this.message = res.message || 'Forecasts updated.';
+          this.loadData();
+        },
+        error: (err) => {
+          this.error = err?.error?.error || 'Failed to generate forecasts.';
+        }
+      });
   }
 
   selectProduct(row: any): void {

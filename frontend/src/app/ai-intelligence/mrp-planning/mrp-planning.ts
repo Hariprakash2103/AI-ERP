@@ -6,21 +6,27 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AiIntelligenceService } from '../ai-intelligence.service';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-mrp-planning',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './mrp-planning.html'
 })
 export class MrpPlanningComponent implements OnInit {
   private aiService = inject(AiIntelligenceService);
   private cdr = inject(ChangeDetectorRef);
+  guard = new RequestGuard(this.cdr);
 
   readonly icons = { Calculator, Check, X, PackageCheck, RefreshCw, Info, Filter };
 
   loading = true;
-  calculating = false;
+  get calculating(): boolean {
+    return this.guard.isBusy('calculate');
+  }
   message = '';
   error = '';
 
@@ -97,18 +103,16 @@ export class MrpPlanningComponent implements OnInit {
   }
 
   runCalculate(): void {
-    this.calculating = true;
+    if (this.guard.isBusy('calculate')) return;
     this.message = '';
     this.error = '';
-    this.aiService.calculateMrp(true).subscribe({
+    this.guard.run('calculate', this.aiService.calculateMrp(true)).subscribe({
       next: (res) => {
         this.message = `${res.message}. Recommendations saved and intelligent alerts dispatched where needed.`;
-        this.calculating = false;
         this.loadAll();
       },
       error: (err) => {
         this.error = err?.error?.error || 'Failed to run MRP calculation.';
-        this.calculating = false;
         this.cdr.detectChanges();
       }
     });
@@ -123,13 +127,18 @@ export class MrpPlanningComponent implements OnInit {
   }
 
   confirmApprove(): void {
-    if (!this.reviewTarget) return;
-    this.aiService.approveRecommendation(this.reviewTarget._id, {
+    if (this.guard.isBusy('approve') || !this.reviewTarget) return;
+    this.error = '';
+    if (Number(this.reviewQty) <= 0) {
+      this.error = 'Approved quantity must be greater than 0.';
+      return;
+    }
+    this.guard.run('approve', this.aiService.approveRecommendation(this.reviewTarget._id, {
       approvedQuantity: this.reviewQty,
       createPurchaseOrder: this.createPO,
       supplierId: this.reviewSupplierId,
       reviewNotes: this.reviewNotes
-    }).subscribe({
+    })).subscribe({
       next: (res) => {
         this.message = res.purchaseOrder
           ? `Approved & created Purchase Order ${res.purchaseOrder.invoiceNumber} (Pending Receipt).`
@@ -139,19 +148,23 @@ export class MrpPlanningComponent implements OnInit {
       },
       error: (err) => {
         this.error = err?.error?.error || 'Approval failed.';
+        this.cdr.detectChanges();
       }
     });
   }
 
   rejectRec(rec: any): void {
+    const key = 'reject:' + rec._id;
+    if (this.guard.isBusy(key)) return;
     const reason = prompt('Enter rejection reason (optional):') ?? 'Rejected by manager';
-    this.aiService.rejectRecommendation(rec._id, reason).subscribe({
+    this.guard.run(key, this.aiService.rejectRecommendation(rec._id, reason)).subscribe({
       next: () => {
         this.message = 'Recommendation rejected.';
         this.loadAll();
       },
       error: (err) => {
         this.error = err?.error?.error || 'Rejection failed.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -159,14 +172,17 @@ export class MrpPlanningComponent implements OnInit {
   receiveGoods(rec: any): void {
     const poId = rec.purchaseOrderId?._id || rec.purchaseOrderId;
     if (!poId) return;
+    const key = 'receive:' + rec._id;
+    if (this.guard.isBusy(key)) return;
     if (!confirm('Confirm goods receipt? This will mark the PO as RECEIVED and increment Product stock.')) return;
-    this.aiService.receivePurchaseOrder(poId).subscribe({
+    this.guard.run(key, this.aiService.receivePurchaseOrder(poId)).subscribe({
       next: () => {
         this.message = 'Goods received and inventory stock updated!';
         this.loadAll();
       },
       error: (err) => {
         this.error = err?.error?.error || 'Failed to receive goods.';
+        this.cdr.detectChanges();
       }
     });
   }

@@ -11,9 +11,12 @@
       </div>
     </div>
 
-    <button *appCan="'forecast.train'" (click)="runTrainAndEvaluate()" [disabled]="training"
+    <button *appCan="'forecast.train'" type="button" (click)="runTrainAndEvaluate()"
+      appNoDoubleClick
+      [appNoDoubleClickBusy]="training"
       class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 disabled:opacity-50">
-      <lucide-icon [name]="icons.Play" class="w-3.5 h-3.5"></lucide-icon>
+      <app-btn-spinner *ngIf="training"></app-btn-spinner>
+      <lucide-icon *ngIf="!training" [name]="icons.Play" class="w-3.5 h-3.5"></lucide-icon>
       {{ training ? 'Evaluating...' : 'Train &amp; Evaluate Models' }}
     </button>
   </div>

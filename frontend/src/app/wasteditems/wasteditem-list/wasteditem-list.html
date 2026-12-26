@@ -2,10 +2,14 @@
   <div class="page-header">
     <h1 class="page-title">♻️ Wasted Items</h1>
     <div class="page-controls">
-      <button class="btn primary" (click)="addWastedProduct()">
+      <button type="button" class="btn primary" (click)="addWastedProduct()">
         <span class="material-icons">add</span> Add Wasted Product
       </button>
     </div>
+  </div>
+
+  <div *ngIf="errorMsg" style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+    {{ errorMsg }}
   </div>
 
 
@@ -78,13 +82,13 @@
           <!-- category -->
           <td *ngIf="editingItemId !== item._id">{{ item.category }}</td>
           <td *ngIf="editingItemId === item._id">
-            <input [(ngModel)]="item.category" />
+            <input [(ngModel)]="item.category" (keydown.enter)="$event.preventDefault(); saveEdit(item)" />
           </td>
 
           <!-- qty -->
           <td *ngIf="editingItemId !== item._id">{{ item.wastedQty }}</td>
           <td *ngIf="editingItemId === item._id">
-            <input type="number" [(ngModel)]="item.wastedQty" />
+            <input type="number" [(ngModel)]="item.wastedQty" (keydown.enter)="$event.preventDefault(); saveEdit(item)" />
           </td>
 
           <!-- date (read-only) -->
@@ -92,11 +96,31 @@
 
           <!-- actions -->
           <td class="actions">
-            <button *ngIf="editingItemId !== item._id" class="btn update" (click)="startEdit(item)">✏️ Update</button>
-            <button *ngIf="editingItemId !== item._id" class="btn delete" (click)="deleteItem(item._id)">🗑 Delete</button>
+            <button *ngIf="editingItemId !== item._id" type="button" class="btn update" [disabled]="guard.isBusy('delete:' + item._id)" (click)="startEdit(item)">✏️ Update</button>
+            <button
+              *ngIf="editingItemId !== item._id"
+              type="button"
+              class="btn delete app-btn-inline"
+              appNoDoubleClick
+              [appNoDoubleClickBusy]="guard.isBusy('delete:' + item._id)"
+              (click)="deleteItem(item._id)"
+            >
+              <app-btn-spinner *ngIf="guard.isBusy('delete:' + item._id)"></app-btn-spinner>
+              {{ guard.isBusy('delete:' + item._id) ? 'Deleting...' : '🗑 Delete' }}
+            </button>
 
-            <button *ngIf="editingItemId === item._id" class="btn save" (click)="saveEdit(item)">💾 Save</button>
-            <button *ngIf="editingItemId === item._id" class="btn cancel" (click)="cancelEdit()">❌ Cancel</button>
+            <button
+              *ngIf="editingItemId === item._id"
+              type="button"
+              class="btn save app-btn-inline"
+              appNoDoubleClick
+              [appNoDoubleClickBusy]="guard.isBusy('save:' + item._id)"
+              (click)="saveEdit(item)"
+            >
+              <app-btn-spinner *ngIf="guard.isBusy('save:' + item._id)"></app-btn-spinner>
+              {{ guard.isBusy('save:' + item._id) ? 'Saving...' : '💾 Save' }}
+            </button>
+            <button *ngIf="editingItemId === item._id" type="button" class="btn cancel" [disabled]="guard.isBusy('save:' + item._id)" (click)="cancelEdit()">❌ Cancel</button>
           </td>
         </tr>
       </tbody>

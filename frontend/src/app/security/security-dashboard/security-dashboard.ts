@@ -3,6 +3,9 @@ import { CommonModule } from '@angular/common';
 import { RbacService } from '../../services/rbac.service';
 import { AuthService } from '../../auth/auth';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 import { 
   LucideAngularModule, Shield, ShieldAlert, Lock, Unlock, Users, 
   History, AlertTriangle, CheckCircle, RefreshCw, XCircle, LogOut 
@@ -11,7 +14,7 @@ import {
 @Component({
   selector: 'app-security-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './security-dashboard.html',
   styleUrl: './security-dashboard.css'
 })
@@ -19,6 +22,7 @@ export class SecurityDashboardComponent implements OnInit {
   private rbacService = inject(RbacService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  guard = new RequestGuard(this.cdr);
 
   readonly icons = {
     Shield, ShieldAlert, Lock, Unlock, Users, History, AlertTriangle, 
@@ -74,18 +78,20 @@ export class SecurityDashboardComponent implements OnInit {
   }
 
   unlockUser(user: any) {
+    const key = 'unlock:' + user._id;
+    if (this.guard.isBusy(key)) return;
     if (!confirm(`Are you sure you want to unlock user account: ${user.username}?`)) return;
 
     // Build roles array references
     const roleIds = (user.roles || []).map((r: any) => typeof r === 'string' ? r : r._id);
 
-    this.rbacService.updateUser(user._id, {
+    this.guard.run(key, this.rbacService.updateUser(user._id, {
       name: user.name,
       phone: user.phone,
       roles: roleIds,
       directPermissionOverrides: user.directPermissionOverrides,
       status: 'ACTIVE'
-    }).subscribe({
+    })).subscribe({
       next: () => {
         alert(`User account ${user.username} has been unlocked.`);
         this.refreshDashboard();
@@ -95,9 +101,11 @@ export class SecurityDashboardComponent implements OnInit {
   }
 
   revokeSession(sid: string, username: string) {
+    const key = 'revoke:' + sid;
+    if (this.guard.isBusy(key)) return;
     if (!confirm(`Are you sure you want to revoke this session for ${username}? The client will be logged out instantly.`)) return;
 
-    this.rbacService.revokeSessionBySid(sid).subscribe({
+    this.guard.run(key, this.rbacService.revokeSessionBySid(sid)).subscribe({
       next: () => {
         alert('Session terminated.');
         this.refreshDashboard();

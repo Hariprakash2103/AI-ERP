@@ -2,10 +2,14 @@
   <div class="page-header">
     <h1 class="page-title">Quotations</h1>
     <div class="page-controls">
-      <button class="btn primary" (click)="add()">
+      <button type="button" class="btn primary" (click)="add()">
         <span class="material-icons">add</span> New Quotation
       </button>
     </div>
+  </div>
+
+  <div *ngIf="errorMsg" style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+    {{ errorMsg }}
   </div>
 
   <div class="filters">
@@ -33,7 +37,7 @@
       </tr>
     </thead>
     <tbody>
-      <tr *ngFor="let q of quotations | paginate: { itemsPerPage: pageSize, currentPage: page }">
+      <tr *ngFor="let q of quotations | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: total }">
         <td>{{ q.quotationNo }}</td>
         <td>{{ q.customerName }}</td>
         <td>{{ q.customerEmail }}</td>
@@ -41,9 +45,28 @@
         <td>{{ q.date | date:'mediumDate' }}</td>
         <td>{{ q.items?.length || 0 }}</td>
         <td class="actions">
-          <button class="btn download" (click)="download(q)">Download</button>
-          <button class="btn edit" (click)="edit(q)">Edit</button>
-          <button class="btn danger" (click)="del(q)">Delete</button>
+          <button
+            type="button"
+            class="btn download app-btn-inline"
+            appNoDoubleClick
+            [appNoDoubleClickBusy]="downloadingId === q._id"
+            [appNoDoubleClickDisabled]="guard.isBusy('delete:' + q._id)"
+            (click)="download(q)"
+          >
+            <app-btn-spinner *ngIf="downloadingId === q._id"></app-btn-spinner>
+            {{ downloadingId === q._id ? 'Preparing...' : 'Download' }}
+          </button>
+          <button type="button" class="btn edit" [disabled]="guard.isBusy('delete:' + q._id)" (click)="edit(q)">Edit</button>
+          <button
+            type="button"
+            class="btn danger app-btn-inline"
+            appNoDoubleClick
+            [appNoDoubleClickBusy]="guard.isBusy('delete:' + q._id)"
+            (click)="del(q)"
+          >
+            <app-btn-spinner *ngIf="guard.isBusy('delete:' + q._id)"></app-btn-spinner>
+            {{ guard.isBusy('delete:' + q._id) ? 'Deleting...' : 'Delete' }}
+          </button>
         </td>
       </tr>
     </tbody>

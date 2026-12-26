@@ -13,7 +13,7 @@ import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { InvoiceService } from '../invoice';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { NotoSansTamilBase64 } from "../../../assets/fonts/font-base64";
@@ -22,6 +22,9 @@ import { LucideAngularModule, Plus, Download, Search, FileText, ChevronUp, Chevr
 import { forkJoin, Subject, takeUntil } from 'rxjs';
 import { CanDirective } from '../../auth/permission.directive';
 import { BusinessSettingsService } from '../../services/business-settings.service';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-invoice-list',
@@ -31,11 +34,12 @@ import { BusinessSettingsService } from '../../services/business-settings.servic
     RouterModule,
     FormsModule,
     NgxPaginationModule,
-    HttpClientModule,
     // Icons for this component are registered globally in app.config.ts
     // (see LUCIDE_ICONS provider there).
     LucideAngularModule,
-    CanDirective
+    CanDirective,
+    NoDoubleClickDirective,
+    BtnSpinnerComponent
   ],
   templateUrl: './invoice-list.html',
   styleUrls: ['./invoice-list.css'],
@@ -106,6 +110,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   tempBilling: any = {};
   tempShipping: any = {};
   currentInvoice: any;
+  pdfAction: 'existing' | 'custom' | null = null;
+  readonly guard: RequestGuard;
 
   // Fields added onto every invoice by normalizeInvoice() for UI purposes only.
   // Anything sent back to the server must have these stripped first.
@@ -120,7 +126,9 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private renderer: Renderer2,
     private businessSettings: BusinessSettingsService
-  ) {}
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
     this.loadInvoices();
@@ -404,6 +412,9 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   saveInvoice(invoice: any) {
+    const key = 'save:' + invoice._id;
+    if (this.guard.isBusy(key) || this.guard.isBusy('saveAll')) return;
+
     if (!invoice.name?.trim()) {
       alert('Customer name is required!');
       return;
@@ -425,7 +436,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     delete payload._id;
     delete payload._backup;
 
-    this.service.updateInvoice(invoice._id, payload).subscribe({
+    this.guard.run(key, this.service.updateInvoice(invoice._id, payload)).subscribe({
       next: () => {
         invoice.isEditing = false;
         delete invoice._backup;
@@ -433,7 +444,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         console.error('[InvoiceList] Failed to save invoice:', err);
-        alert('Failed to save changes. Please try again.');
+        alert(err?.error?.error || err?.error?.message || 'Failed to save changes. Please try again.');
       }
     });
   }
@@ -488,6 +499,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   saveAll() {
+    if (this.guard.isBusy('saveAll')) return;
+
     // Validate all editing invoices first
     const invalidInvoice = this.invoices.find(
       inv => inv.isEditing && (!inv.name?.trim() || !inv.editDate || inv.totalInvoiceValue === null || inv.totalInvoiceValue === undefined || inv.totalInvoiceValue < 0)
@@ -511,7 +524,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
     if (editRequests.length === 0) return;
 
-    forkJoin(editRequests).subscribe({
+    this.guard.run('saveAll', forkJoin(editRequests)).subscribe({
       next: () => {
         this.loadInvoices();
       },
@@ -535,22 +548,32 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   deleteInvoice(id: string) {
+    const key = 'delete:' + id;
+    if (this.guard.isBusy(key)) return;
     if (confirm('Are you sure?')) {
-      this.service.deleteInvoice(id).subscribe(() => {
-        this.invoices = this.invoices.filter(inv => inv._id !== id);
-        this.applyFilters();
-        this.cdr.detectChanges();
+      this.guard.run(key, this.service.deleteInvoice(id)).subscribe({
+        next: () => {
+          this.invoices = this.invoices.filter(inv => inv._id !== id);
+          this.applyFilters();
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('[InvoiceList] Failed to delete invoice:', err);
+          alert(err?.error?.error || err?.error?.message || 'Failed to delete invoice.');
+        }
       });
     }
   }
 
   printInvoice(invoice: any) {
+    const key = 'print:' + invoice._id;
+    if (this.guard.isBusy(key)) return;
     // NOTE: this previously hit a hardcoded http://localhost:5000/print
     // with an API key embedded directly in frontend code (visible to
     // anyone via devtools, and only ever reachable on a dev machine).
     // Route it through the real API and let the backend attach any
     // credentials server-side instead.
-    this.http.post(environment.apiUrl + '/print', { invoice: this.stripUiFields(invoice) })
+    this.guard.run(key, this.http.post(environment.apiUrl + '/print', { invoice: this.stripUiFields(invoice) }))
       .subscribe({
         next: () => alert('Printed!'),
         error: (err) => {
@@ -577,6 +600,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   generateWithExisting() {
+    if (this.guard.isBusy('pdf')) return;
     if (!this.invoiceDate) {
       this.invoiceDate = this.currentInvoice.parsedDate
         ? this.toDateInputValue(this.currentInvoice.parsedDate)
@@ -597,13 +621,12 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       state: billingState
     };
 
-    this.showAddressForm = false;
-    this.closeModalPortal();
-
+    this.pdfAction = 'existing';
     this.generateInvoicePDF(this.currentInvoice);
   }
 
   confirmAddresses() {
+    if (this.guard.isBusy('pdf')) return;
     if (!this.invoiceDate) {
       alert('Select invoice date');
       return;
@@ -613,9 +636,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     this.currentInvoice.date = this.invoiceDate;
     this.currentInvoice.billingAddress = { ...this.tempBilling };
 
-    this.showAddressForm = false;
-    this.closeModalPortal();
-
+    this.pdfAction = 'custom';
     this.generateInvoicePDF(this.currentInvoice);
   }
 
@@ -707,12 +728,19 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   async generateInvoicePDF(inv: any) {
-    this.http.post(
-      environment.apiUrl + '/invoices/pdf/generate',
-      this.stripUiFields(inv),
-      { responseType: "blob" }
+    this.guard.run(
+      'pdf',
+      this.http.post(
+        environment.apiUrl + '/invoices/pdf/generate',
+        this.stripUiFields(inv),
+        { responseType: "blob" }
+      )
     ).subscribe({
       next: (res: Blob) => {
+        this.pdfAction = null;
+        this.showAddressForm = false;
+        this.closeModalPortal();
+
         const url = window.URL.createObjectURL(res);
         const a = document.createElement("a");
 
@@ -724,6 +752,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
         window.URL.revokeObjectURL(url);
       },
       error: (err) => {
+        this.pdfAction = null;
         console.error('[InvoiceList] Failed to generate invoice PDF:', err);
         alert('Failed to generate invoice PDF. Please try again.');
       }

@@ -348,3 +348,43 @@ body.has-custom-cursor * {
     display: none;
   }
 }
+
+/* =========================================================
+   GLOBAL CRUD BUTTON LOADING & DISABLED FEEDBACK
+   ========================================================= */
+.app-btn-spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+  animation: app-btn-spin 0.65s linear infinite;
+}
+
+@keyframes app-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+button.app-btn-busy,
+[appNoDoubleClick].app-btn-busy {
+  cursor: wait !important;
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+button[disabled]:not(.app-btn-busy) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.app-btn-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}

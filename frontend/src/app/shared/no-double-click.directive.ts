@@ -1,25 +1,20 @@
 import { Directive, HostBinding, HostListener, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
 
 /**
- * Prevents a button's click handler from firing twice in a row —
- * whether from a fast double-click, a slow network + an impatient
- * second tap, or a user re-clicking before the previous request
- * finished.
+ * Prevents duplicate action triggers from rapid clicks or while an async
+ * request is in flight.
  *
- * MODE 1 — self-managed cooldown (fine for anything without a
- * component-level "busy" flag: local array edits, opening menus,
- * client-side downloads, navigation, etc.):
- *
+ * MODE 1 — self-managed cooldown (for non-async UI actions only):
  *   <button appNoDoubleClick (click)="addProduct()">Add Product</button>
  *
- * MODE 2 — tied to a real in-flight flag, so the button re-enables
- * exactly when the request completes rather than after a guessed
- * delay. Use this for anything that hits the backend (save, delete,
- * create):
- *
- *   <button appNoDoubleClick [appNoDoubleClickBusy]="isSaving" (click)="save()">
- *     {{ isSaving ? 'Saving...' : 'Save' }}
+ * MODE 2 — tied to an actual in-flight flag via RequestGuard or component state:
+ *   <button type="submit" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('save')">
+ *     <app-btn-spinner *ngIf="guard.isBusy('save')"></app-btn-spinner>
+ *     {{ guard.isBusy('save') ? 'Saving...' : 'Save' }}
  *   </button>
+ *
+ * Combine with [appNoDoubleClickDisabled] when the button also has validation
+ * disabling so busy-state transitions never override validation state.
  */
 @Directive({
   selector: '[appNoDoubleClick]',
@@ -29,8 +24,11 @@ export class NoDoubleClickDirective implements OnChanges, OnDestroy {
   /** Cooldown (ms) used only when appNoDoubleClickBusy is not bound. */
   @Input() appNoDoubleClickCooldown = 600;
 
-  /** Bind to a component flag reflecting a real async operation (optional). */
+  /** Bind to a real in-flight request boolean flag. */
   @Input() appNoDoubleClickBusy: boolean | null = null;
+
+  /** Optional validation/permission disabled flag separate from busy state. */
+  @Input() appNoDoubleClickDisabled = false;
 
   isDisabled = false;
 
@@ -41,14 +39,28 @@ export class NoDoubleClickDirective implements OnChanges, OnDestroy {
     return this.isDisabled ? '' : null;
   }
 
+  @HostBinding('attr.aria-busy')
+  get ariaBusyAttr(): string | null {
+    return this.usingBusyInput && this.appNoDoubleClickBusy ? 'true' : null;
+  }
+
+  @HostBinding('class.app-btn-busy')
+  get isBusyClass(): boolean {
+    return !!(this.usingBusyInput && this.appNoDoubleClickBusy);
+  }
+
   private cooldownTimer: any = null;
   private usingBusyInput = false;
 
   ngOnChanges(changes: SimpleChanges) {
-    if ('appNoDoubleClickBusy' in changes) {
-      this.usingBusyInput = this.appNoDoubleClickBusy !== null && this.appNoDoubleClickBusy !== undefined;
+    if ('appNoDoubleClickBusy' in changes || 'appNoDoubleClickDisabled' in changes) {
+      if (this.appNoDoubleClickBusy !== null && this.appNoDoubleClickBusy !== undefined) {
+        this.usingBusyInput = true;
+      }
       if (this.usingBusyInput) {
-        this.isDisabled = !!this.appNoDoubleClickBusy;
+        this.isDisabled = !!this.appNoDoubleClickBusy || !!this.appNoDoubleClickDisabled;
+      } else if ('appNoDoubleClickDisabled' in changes) {
+        this.isDisabled = !!this.appNoDoubleClickDisabled;
       }
     }
   }

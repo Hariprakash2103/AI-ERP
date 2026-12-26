@@ -4,6 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { RbacService } from '../../services/rbac.service';
 import { AuthService } from '../../auth/auth';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 import { 
   LucideAngularModule, Users, UserPlus, Shield, Lock, History, CheckSquare, 
   Search, Eye, Edit2, Key, LogOut, Check, X, ShieldAlert, AlertTriangle, 
@@ -13,7 +16,7 @@ import {
 @Component({
   selector: 'app-user-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './user-list.html',
   styleUrl: './user-list.css'
 })
@@ -21,6 +24,7 @@ export class UserListComponent implements OnInit {
   private rbacService = inject(RbacService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  guard = new RequestGuard(this.cdr);
 
   readonly icons = {
     Users, UserPlus, Shield, Lock, History, CheckSquare, Search, Eye, Edit2, 
@@ -303,6 +307,8 @@ export class UserListComponent implements OnInit {
   }
 
   saveUser() {
+    if (this.guard.isBusy('saveUser')) return;
+
     // Filter overrides to remove INHERIT so database size is minimized
     const filteredOverrides = this.formUser.directPermissionOverrides.filter(o => o.overrideType !== 'INHERIT');
     const payload = {
@@ -316,7 +322,7 @@ export class UserListComponent implements OnInit {
     };
 
     if (this.isEditing) {
-      this.rbacService.updateUser(this.editingUserId, payload).subscribe({
+      this.guard.run('saveUser', this.rbacService.updateUser(this.editingUserId, payload)).subscribe({
         next: () => {
           this.showWizard = false;
           this.loadData();
@@ -325,7 +331,7 @@ export class UserListComponent implements OnInit {
       });
     } else {
       const createPayload = { ...payload, password: this.formUser.password };
-      this.rbacService.createUser(createPayload).subscribe({
+      this.guard.run('saveUser', this.rbacService.createUser(createPayload)).subscribe({
         next: () => {
           this.showWizard = false;
           this.loadData();
@@ -344,15 +350,17 @@ export class UserListComponent implements OnInit {
   }
 
   closePasswordReset() {
+    if (this.guard.isBusy('resetPassword')) return;
     this.showPasswordResetModal = false;
   }
 
   confirmPasswordReset() {
+    if (this.guard.isBusy('resetPassword')) return;
     if (!this.newPassword || this.newPassword.trim().length < 6) {
       alert('Password must be at least 6 characters long.');
       return;
     }
-    this.rbacService.resetPassword(this.resetUserId, this.newPassword).subscribe({
+    this.guard.run('resetPassword', this.rbacService.resetPassword(this.resetUserId, this.newPassword)).subscribe({
       next: (res) => {
         alert(res.message || 'Password reset successfully');
         this.showPasswordResetModal = false;
@@ -381,8 +389,10 @@ export class UserListComponent implements OnInit {
   }
 
   revokeSession(sid: string) {
+    const key = 'revoke:' + sid;
+    if (this.guard.isBusy(key)) return;
     if (!confirm('Are you sure you want to terminate this session? The user will be instantly logged out.')) return;
-    this.rbacService.revokeUserSession(this.selectedUserForSessions._id, sid).subscribe({
+    this.guard.run(key, this.rbacService.revokeUserSession(this.selectedUserForSessions._id, sid)).subscribe({
       next: () => {
         // Refresh active list
         this.openSessions(this.selectedUserForSessions);
@@ -392,8 +402,10 @@ export class UserListComponent implements OnInit {
   }
 
   forceLogout(user: any) {
+    const key = 'forceLogout:' + user._id;
+    if (this.guard.isBusy(key)) return;
     if (!confirm(`Are you sure you want to force logout user ${user.username} from all devices? All active sessions will be terminated.`)) return;
-    this.rbacService.forceLogout(user._id).subscribe({
+    this.guard.run(key, this.rbacService.forceLogout(user._id)).subscribe({
       next: (res) => {
         alert(res.message || 'User logged out from all devices');
         this.loadData();

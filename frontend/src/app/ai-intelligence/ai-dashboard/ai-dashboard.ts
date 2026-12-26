@@ -7,21 +7,25 @@ import {
   PackageCheck, TrendingUp, Leaf, ShieldAlert, Settings, CheckCircle2, Info, ArrowRight
 } from 'lucide-angular';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, finalize } from 'rxjs/operators';
 import { AiIntelligenceService } from '../ai-intelligence.service';
 import { AuthService } from '../../auth/auth';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-ai-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './ai-dashboard.html'
 })
 export class AiDashboardComponent implements OnInit {
   private aiService = inject(AiIntelligenceService);
   private cdr = inject(ChangeDetectorRef);
   public auth = inject(AuthService);
+  guard = new RequestGuard(this.cdr);
 
   readonly icons = {
     BrainCircuit, Play, RefreshCw, Calculator, AlertTriangle,
@@ -124,57 +128,75 @@ export class AiDashboardComponent implements OnInit {
   }
 
   runTraining(): void {
+    if (this.busyAction) return;
     this.busyAction = 'train';
     this.actionMessage = '';
     this.actionError = '';
-    this.aiService.trainModel(this.granularity).subscribe({
-      next: (res) => {
-        this.actionMessage = res.message || 'Model training & chronological evaluation completed.';
-        this.busyAction = '';
-        this.loadAll();
-      },
-      error: (err) => {
-        this.actionError = err?.error?.error || 'Model training failed.';
-        this.busyAction = '';
-        this.cdr.detectChanges();
-      }
-    });
+    this.aiService
+      .trainModel(this.granularity)
+      .pipe(
+        finalize(() => {
+          this.busyAction = '';
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: (res) => {
+          this.actionMessage = res.message || 'Model training & chronological evaluation completed.';
+          this.loadAll();
+        },
+        error: (err) => {
+          this.actionError = err?.error?.error || 'Model training failed.';
+        }
+      });
   }
 
   runForecastGeneration(): void {
+    if (this.busyAction) return;
     this.busyAction = 'generate';
     this.actionMessage = '';
     this.actionError = '';
-    this.aiService.generateForecasts(this.horizonDays, this.granularity).subscribe({
-      next: (res) => {
-        this.actionMessage = res.message || 'Demand forecasts generated.';
-        this.busyAction = '';
-        this.loadAll();
-      },
-      error: (err) => {
-        this.actionError = err?.error?.error || 'Forecast generation failed.';
-        this.busyAction = '';
-        this.cdr.detectChanges();
-      }
-    });
+    this.aiService
+      .generateForecasts(this.horizonDays, this.granularity)
+      .pipe(
+        finalize(() => {
+          this.busyAction = '';
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: (res) => {
+          this.actionMessage = res.message || 'Demand forecasts generated.';
+          this.loadAll();
+        },
+        error: (err) => {
+          this.actionError = err?.error?.error || 'Forecast generation failed.';
+        }
+      });
   }
 
   runMrpCalculation(): void {
+    if (this.busyAction) return;
     this.busyAction = 'mrp';
     this.actionMessage = '';
     this.actionError = '';
-    this.aiService.calculateMrp(true).subscribe({
-      next: (res) => {
-        this.actionMessage = `${res.message}. Purchase recommendations updated and low-stock alerts checked.`;
-        this.busyAction = '';
-        this.loadAll();
-      },
-      error: (err) => {
-        this.actionError = err?.error?.error || 'MRP calculation failed.';
-        this.busyAction = '';
-        this.cdr.detectChanges();
-      }
-    });
+    this.aiService
+      .calculateMrp(true)
+      .pipe(
+        finalize(() => {
+          this.busyAction = '';
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: (res) => {
+          this.actionMessage = `${res.message}. Purchase recommendations updated and low-stock alerts checked.`;
+          this.loadAll();
+        },
+        error: (err) => {
+          this.actionError = err?.error?.error || 'MRP calculation failed.';
+        }
+      });
   }
 
   openPolicyModal(): void {
@@ -183,7 +205,9 @@ export class AiDashboardComponent implements OnInit {
   }
 
   savePolicy(): void {
-    this.aiService.updatePolicy(this.policyDraft).subscribe({
+    if (this.guard.isBusy('savePolicy')) return;
+    this.actionError = '';
+    this.guard.run('savePolicy', this.aiService.updatePolicy(this.policyDraft)).subscribe({
       next: (updated) => {
         this.policy = updated;
         this.showPolicyModal = false;

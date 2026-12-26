@@ -20,25 +20,37 @@
         <option value="MONTHLY">Monthly Aggregation</option>
       </select>
 
-      <button *appCan="'forecast.train'" (click)="runTraining()" [disabled]="!!busyAction"
+      <button *appCan="'forecast.train'" type="button" (click)="runTraining()"
+        appNoDoubleClick
+        [appNoDoubleClickBusy]="busyAction === 'train'"
+        [appNoDoubleClickDisabled]="!!busyAction && busyAction !== 'train'"
         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 disabled:opacity-50 transition">
-        <lucide-icon [name]="icons.Play" class="w-3.5 h-3.5"></lucide-icon>
+        <app-btn-spinner *ngIf="busyAction === 'train'"></app-btn-spinner>
+        <lucide-icon *ngIf="busyAction !== 'train'" [name]="icons.Play" class="w-3.5 h-3.5"></lucide-icon>
         {{ busyAction === 'train' ? 'Training...' : 'Train & Evaluate' }}
       </button>
 
-      <button *appCan="'forecast.run'" (click)="runForecastGeneration()" [disabled]="!!busyAction"
+      <button *appCan="'forecast.run'" type="button" (click)="runForecastGeneration()"
+        appNoDoubleClick
+        [appNoDoubleClickBusy]="busyAction === 'generate'"
+        [appNoDoubleClickDisabled]="!!busyAction && busyAction !== 'generate'"
         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-accent text-slate-900 hover:opacity-90 disabled:opacity-50 transition">
-        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        <app-btn-spinner *ngIf="busyAction === 'generate'"></app-btn-spinner>
+        <lucide-icon *ngIf="busyAction !== 'generate'" [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
         {{ busyAction === 'generate' ? 'Generating...' : 'Generate Forecasts' }}
       </button>
 
-      <button *appCan="'mrp.calculate'" (click)="runMrpCalculation()" [disabled]="!!busyAction"
+      <button *appCan="'mrp.calculate'" type="button" (click)="runMrpCalculation()"
+        appNoDoubleClick
+        [appNoDoubleClickBusy]="busyAction === 'mrp'"
+        [appNoDoubleClickDisabled]="!!busyAction && busyAction !== 'mrp'"
         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition">
-        <lucide-icon [name]="icons.Calculator" class="w-3.5 h-3.5"></lucide-icon>
+        <app-btn-spinner *ngIf="busyAction === 'mrp'"></app-btn-spinner>
+        <lucide-icon *ngIf="busyAction !== 'mrp'" [name]="icons.Calculator" class="w-3.5 h-3.5"></lucide-icon>
         {{ busyAction === 'mrp' ? 'Calculating...' : 'Run MRP & Alerts' }}
       </button>
 
-      <button *appCan="'mrp.calculate'" (click)="openPolicyModal()"
+      <button *appCan="'mrp.calculate'" type="button" (click)="openPolicyModal()"
         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-background border border-border text-textPrimary hover:bg-primary/10 transition">
         <lucide-icon [name]="icons.Settings" class="w-3.5 h-3.5"></lucide-icon>
         Policy
@@ -218,44 +230,54 @@
   <div *ngIf="showPolicyModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-surface border border-border rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
       <h2 class="text-lg font-bold text-textPrimary">MRP &amp; Sustainability Planning Policy</h2>
-      <div class="grid grid-cols-2 gap-3 text-xs">
-        <label class="space-y-1">
-          <span class="text-textSecondary font-medium">Planning Horizon (Days)</span>
-          <input type="number" [(ngModel)]="policyDraft.planningHorizonDays" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-textSecondary font-medium">Dead Stock Threshold (Days)</span>
-          <input type="number" [(ngModel)]="policyDraft.deadStockDaysThreshold" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-textSecondary font-medium">Service Level Z-Score</span>
-          <input type="number" step="0.05" [(ngModel)]="policyDraft.serviceLevelZ" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-textSecondary font-medium">Overstock Multiplier (x)</span>
-          <input type="number" step="0.1" [(ngModel)]="policyDraft.overstockMultiplier" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-textSecondary font-medium">Min Overstock Units</span>
-          <input type="number" [(ngModel)]="policyDraft.overstockMinExcessUnits" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-textSecondary font-medium">Alert Cooldown (Hours)</span>
-          <input type="number" [(ngModel)]="policyDraft.lowStockAlertCooldownHours" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-        <label class="col-span-2 flex items-center gap-2 pt-1">
-          <input type="checkbox" [(ngModel)]="policyDraft.allowFallbackDefaultLeadTime" />
-          <span class="text-textPrimary font-medium">Allow fallback default lead time when Supplier &amp; Product lead times are unconfigured</span>
-        </label>
-        <label *ngIf="policyDraft.allowFallbackDefaultLeadTime" class="space-y-1 col-span-2">
-          <span class="text-textSecondary font-medium">Fallback Default Lead Time (Days)</span>
-          <input type="number" [(ngModel)]="policyDraft.defaultLeadTimeDays" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button (click)="showPolicyModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold border border-border text-textSecondary hover:bg-background">Cancel</button>
-        <button (click)="savePolicy()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90">Save Policy</button>
-      </div>
+      <form (ngSubmit)="savePolicy()" novalidate class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="space-y-1">
+            <span class="text-textSecondary font-medium">Planning Horizon (Days)</span>
+            <input type="number" name="planningHorizonDays" [(ngModel)]="policyDraft.planningHorizonDays" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-textSecondary font-medium">Dead Stock Threshold (Days)</span>
+            <input type="number" name="deadStockDaysThreshold" [(ngModel)]="policyDraft.deadStockDaysThreshold" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-textSecondary font-medium">Service Level Z-Score</span>
+            <input type="number" step="0.05" name="serviceLevelZ" [(ngModel)]="policyDraft.serviceLevelZ" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-textSecondary font-medium">Overstock Multiplier (x)</span>
+            <input type="number" step="0.1" name="overstockMultiplier" [(ngModel)]="policyDraft.overstockMultiplier" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-textSecondary font-medium">Min Overstock Units</span>
+            <input type="number" name="overstockMinExcessUnits" [(ngModel)]="policyDraft.overstockMinExcessUnits" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-textSecondary font-medium">Alert Cooldown (Hours)</span>
+            <input type="number" name="lowStockAlertCooldownHours" [(ngModel)]="policyDraft.lowStockAlertCooldownHours" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+          <label class="col-span-2 flex items-center gap-2 pt-1">
+            <input type="checkbox" name="allowFallbackDefaultLeadTime" [(ngModel)]="policyDraft.allowFallbackDefaultLeadTime" />
+            <span class="text-textPrimary font-medium">Allow fallback default lead time when Supplier &amp; Product lead times are unconfigured</span>
+          </label>
+          <label *ngIf="policyDraft.allowFallbackDefaultLeadTime" class="space-y-1 col-span-2">
+            <span class="text-textSecondary font-medium">Fallback Default Lead Time (Days)</span>
+            <input type="number" name="defaultLeadTimeDays" [(ngModel)]="policyDraft.defaultLeadTimeDays" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" [disabled]="guard.isBusy('savePolicy')" (click)="showPolicyModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold border border-border text-textSecondary hover:bg-background disabled:opacity-50">Cancel</button>
+          <button
+            type="submit"
+            appNoDoubleClick
+            [appNoDoubleClickBusy]="guard.isBusy('savePolicy')"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 inline-flex items-center gap-1.5"
+          >
+            <app-btn-spinner *ngIf="guard.isBusy('savePolicy')"></app-btn-spinner>
+            {{ guard.isBusy('savePolicy') ? 'Saving...' : 'Save Policy' }}
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

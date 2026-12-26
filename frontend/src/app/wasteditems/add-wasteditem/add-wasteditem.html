@@ -1,11 +1,18 @@
 <div class="container">
-  <button [routerLink]="['/wasted-items']" class="btn back">Back</button>
+  <button type="button" [routerLink]="['/wasted-items']" class="btn back">Back</button>
 
   <h2>Add Wasted Item</h2>
 
-  <form (ngSubmit)="addItem()">
+  <div *ngIf="errorMsg" style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+    {{ errorMsg }}
+  </div>
+  <div *ngIf="successMsg" style="background:#dcfce7;color:#166534;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+    {{ successMsg }}
+  </div>
+
+  <form (ngSubmit)="addItem()" novalidate>
     <label for="product">Product</label>
-    <select id="product" (change)="onProductChange($event)">
+    <select id="product" name="product" [(ngModel)]="selectedProductId" (change)="onProductChange($event)">
       <option value="">-- Select Product --</option>
       <option *ngFor="let p of products" [value]="p._id">
         {{ p.itemName }} (Qty: {{ p.qty }})
@@ -18,8 +25,16 @@
     </div>
 
     <label for="wastedQty">Wasted Quantity</label>
-    <input id="wastedQty" type="number" [(ngModel)]="wastedQty" name="wastedQty" />
+    <input id="wastedQty" type="number" min="1" [(ngModel)]="wastedQty" name="wastedQty" />
 
-    <button type="submit">Add</button>
+    <button
+      type="submit"
+      class="app-btn-inline"
+      appNoDoubleClick
+      [appNoDoubleClickBusy]="guard.isBusy('add')"
+    >
+      <app-btn-spinner *ngIf="guard.isBusy('add')"></app-btn-spinner>
+      {{ guard.isBusy('add') ? 'Adding...' : 'Add' }}
+    </button>
   </form>
 </div>

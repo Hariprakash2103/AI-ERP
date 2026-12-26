@@ -92,8 +92,17 @@
                 <button *appCan="'user.reset_password'" (click)="openPasswordReset(user)" class="p-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-xl transition-all hover-scale" title="Reset Password">
                   <lucide-icon [img]="icons.Key" class="w-4 h-4"></lucide-icon>
                 </button>
-                <button *appCan="'user.force_logout'" (click)="forceLogout(user)" class="p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-xl transition-all hover-scale" title="Force Logout All">
-                  <lucide-icon [img]="icons.LogOut" class="w-4 h-4"></lucide-icon>
+                <button
+                  *appCan="'user.force_logout'"
+                  type="button"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('forceLogout:' + user._id)"
+                  (click)="forceLogout(user)"
+                  class="p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-xl transition-all hover-scale app-btn-inline"
+                  title="Force Logout All"
+                >
+                  <app-btn-spinner *ngIf="guard.isBusy('forceLogout:' + user._id)"></app-btn-spinner>
+                  <lucide-icon *ngIf="!guard.isBusy('forceLogout:' + user._id)" [img]="icons.LogOut" class="w-4 h-4"></lucide-icon>
                 </button>
               </div>
             </td>
@@ -297,9 +306,14 @@
           <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
         </button>
 
-        <button *ngIf="wizardStep === 5" (click)="saveUser()" 
-                class="flex items-center gap-1.5 px-6 py-3.5 bg-primary text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-premium hover-scale transition-all">
-          Commit & Save Account
+        <button *ngIf="wizardStep === 5"
+                type="button"
+                appNoDoubleClick
+                [appNoDoubleClickBusy]="guard.isBusy('saveUser')"
+                (click)="saveUser()" 
+                class="flex items-center gap-1.5 px-6 py-3.5 bg-primary text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-premium hover-scale transition-all app-btn-inline">
+          <app-btn-spinner *ngIf="guard.isBusy('saveUser')"></app-btn-spinner>
+          {{ guard.isBusy('saveUser') ? (isEditing ? 'Updating...' : 'Saving...') : 'Commit & Save Account' }}
         </button>
       </div>
     </div>
@@ -314,19 +328,25 @@
         <p class="text-xs text-textSecondary font-semibold">Change credentials for user: &#64;{{ resetUserUsername }}</p>
       </div>
 
-      <div class="space-y-2">
-        <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Password</label>
-        <input type="password" [(ngModel)]="newPassword" placeholder="Minimum 6 characters" 
-               class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
-      </div>
+      <form (ngSubmit)="confirmPasswordReset()" novalidate class="space-y-6">
+        <div class="space-y-2">
+          <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest">New Password</label>
+          <input type="password" name="newPassword" [(ngModel)]="newPassword" placeholder="Minimum 6 characters" 
+                 class="w-full bg-background border border-border rounded-2xl px-5 py-3.5 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+        </div>
 
-      <div class="flex gap-4">
-        <button (click)="closePasswordReset()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Cancel</button>
-        <button (click)="confirmPasswordReset()" [disabled]="newPassword.length < 6"
-                class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
-          Reset Password
-        </button>
-      </div>
+        <div class="flex gap-4">
+          <button type="button" [disabled]="guard.isBusy('resetPassword')" (click)="closePasswordReset()" class="flex-1 py-3 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all disabled:opacity-50">Cancel</button>
+          <button type="submit"
+                  appNoDoubleClick
+                  [appNoDoubleClickBusy]="guard.isBusy('resetPassword')"
+                  [appNoDoubleClickDisabled]="newPassword.length < 6"
+                  class="flex-1 py-3 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all flex items-center justify-center gap-1.5">
+            <app-btn-spinner *ngIf="guard.isBusy('resetPassword')"></app-btn-spinner>
+            {{ guard.isBusy('resetPassword') ? 'Resetting...' : 'Reset Password' }}
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -362,9 +382,15 @@
                   [ngClass]="ses.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-400 border-slate-500/20'">
               {{ ses.status }}
             </span>
-            <button *appCan="'user.revoke_sessions'" [disabled]="ses.status !== 'ACTIVE'" (click)="revokeSession(ses.sid)" 
-                    class="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all disabled:opacity-40 disabled:pointer-events-none hover-scale">
-              Revoke Session
+            <button *appCan="'user.revoke_sessions'"
+                    type="button"
+                    appNoDoubleClick
+                    [appNoDoubleClickBusy]="guard.isBusy('revoke:' + ses.sid)"
+                    [appNoDoubleClickDisabled]="ses.status !== 'ACTIVE'"
+                    (click)="revokeSession(ses.sid)" 
+                    class="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all disabled:opacity-40 disabled:pointer-events-none hover-scale flex items-center gap-1.5">
+              <app-btn-spinner *ngIf="guard.isBusy('revoke:' + ses.sid)"></app-btn-spinner>
+              {{ guard.isBusy('revoke:' + ses.sid) ? 'Revoking...' : 'Revoke Session' }}
             </button>
           </div>
         </div>

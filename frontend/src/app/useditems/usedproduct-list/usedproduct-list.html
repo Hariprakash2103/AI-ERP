@@ -2,10 +2,14 @@
   <div class="page-header">
     <h1 class="page-title">📦 Used Products</h1>
     <div class="page-controls">
-      <button class="btn primary" (click)="addUsedProduct()">
+      <button type="button" class="btn primary" (click)="addUsedProduct()">
         <span class="material-icons">add</span> Add Used Product
       </button>
     </div>
+  </div>
+
+  <div *ngIf="errorMsg" style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+    {{ errorMsg }}
   </div>
 
 
@@ -34,8 +38,8 @@
 
     <!-- Sorting -->
     <div class="sort-buttons">
-      <button class="btn-secondary" (click)="changeSort('asc')">Qty ↑</button>
-      <button class="btn-secondary" (click)="changeSort('desc')">Qty ↓</button>
+      <button type="button" class="btn-secondary" (click)="changeSort('asc')">Qty ↑</button>
+      <button type="button" class="btn-secondary" (click)="changeSort('desc')">Qty ↓</button>
     </div>
 
     <!-- Page Size -->
@@ -68,27 +72,45 @@
           <!-- Inline Edit -->
           <td *ngIf="editIndex !== i">{{ u.product?.itemName }}</td>
           <td *ngIf="editIndex === i">
-            <input [(ngModel)]="editData.product.itemName" />
+            <input [(ngModel)]="editData.product.itemName" (keydown.enter)="$event.preventDefault(); saveEdit(u)" />
           </td>
 
           <td *ngIf="editIndex !== i">{{ u.category }}</td>
           <td *ngIf="editIndex === i">
-            <input [(ngModel)]="editData.category" />
+            <input [(ngModel)]="editData.category" (keydown.enter)="$event.preventDefault(); saveEdit(u)" />
           </td>
 
           <td *ngIf="editIndex !== i">{{ u.qty }}</td>
           <td *ngIf="editIndex === i">
-            <input type="number" [(ngModel)]="editData.qty" />
+            <input type="number" [(ngModel)]="editData.qty" (keydown.enter)="$event.preventDefault(); saveEdit(u)" />
           </td>
 
           <td class="actions">
             <ng-container *ngIf="editIndex !== i">
-              <button class="btn-edit" (click)="enableEdit(i, u)">✏️ Edit</button>
-              <button class="btn-delete" (click)="deleteUsedProduct(u._id)">🗑 Delete</button>
+              <button type="button" class="btn-edit" [disabled]="guard.isBusy('delete:' + u._id)" (click)="enableEdit(i, u)">✏️ Edit</button>
+              <button
+                type="button"
+                class="btn-delete app-btn-inline"
+                appNoDoubleClick
+                [appNoDoubleClickBusy]="guard.isBusy('delete:' + u._id)"
+                (click)="deleteUsedProduct(u._id)"
+              >
+                <app-btn-spinner *ngIf="guard.isBusy('delete:' + u._id)"></app-btn-spinner>
+                {{ guard.isBusy('delete:' + u._id) ? 'Deleting...' : '🗑 Delete' }}
+              </button>
             </ng-container>
             <ng-container *ngIf="editIndex === i">
-              <button class="btn-save" (click)="saveEdit(u)">💾 Save</button>
-              <button class="btn-cancel" (click)="cancelEdit()">❌ Cancel</button>
+              <button
+                type="button"
+                class="btn-save app-btn-inline"
+                appNoDoubleClick
+                [appNoDoubleClickBusy]="guard.isBusy('save:' + u._id)"
+                (click)="saveEdit(u)"
+              >
+                <app-btn-spinner *ngIf="guard.isBusy('save:' + u._id)"></app-btn-spinner>
+                {{ guard.isBusy('save:' + u._id) ? 'Saving...' : '💾 Save' }}
+              </button>
+              <button type="button" class="btn-cancel" [disabled]="guard.isBusy('save:' + u._id)" (click)="cancelEdit()">❌ Cancel</button>
             </ng-container>
           </td>
         </tr>

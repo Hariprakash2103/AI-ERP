@@ -1,10 +1,14 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule, DatePipe, CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { NgxPaginationModule } from 'ngx-pagination';
+import { Subscription } from 'rxjs';
 import { QuotationService } from '../quotations';
 import { BusinessSettingsService } from '../../services/business-settings.service';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -12,11 +16,11 @@ import autoTable from 'jspdf-autotable';
 @Component({
   selector: 'app-quotation-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgxPaginationModule, DatePipe, CurrencyPipe],
+  imports: [CommonModule, FormsModule, RouterModule, NgxPaginationModule, DatePipe, CurrencyPipe, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './quotation-list.html',
   styleUrls: ['./quotation-list.css']
 })
-export class QuotationListComponent implements OnInit {
+export class QuotationListComponent implements OnInit, OnDestroy {
   quotations: any[] = [];
   total = 0;
 
@@ -27,26 +31,43 @@ export class QuotationListComponent implements OnInit {
   pageSizes = [5, 10, 25, 50];
 
   loading = false;
+  errorMsg = '';
+  downloadingId: string | null = null;
+  guard!: RequestGuard;
+  private loadSub?: Subscription;
 
   constructor(
     private qs: QuotationService,
     private router: Router,
-    private businessSettings: BusinessSettingsService
-  ) {}
+    private businessSettings: BusinessSettingsService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
     this.load();
   }
 
+  ngOnDestroy() {
+    this.loadSub?.unsubscribe();
+  }
+
   load() {
+    this.loadSub?.unsubscribe();
     this.loading = true;
-    this.qs.getQuotations(this.page, this.pageSize, this.search).subscribe({
+    this.loadSub = this.qs.getQuotations(this.page, this.pageSize, this.search).subscribe({
       next: (res) => {
         this.quotations = res.quotations || [];
         this.total = res.total || 0;
         this.loading = false;
+        this.cdr.markForCheck();
       },
-      error: () => (this.loading = false)
+      error: (err) => {
+        this.loading = false;
+        this.errorMsg = err?.error?.error || 'Failed to load quotations';
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -74,8 +95,17 @@ export class QuotationListComponent implements OnInit {
   }
 
   del(q: any) {
+    const key = 'delete:' + q._id;
+    if (this.guard.isBusy(key)) return;
     if (!confirm('Delete this quotation?')) return;
-    this.qs.deleteQuotation(q._id).subscribe(() => this.load());
+    this.errorMsg = '';
+    this.guard.run(key, this.qs.deleteQuotation(q._id)).subscribe({
+      next: () => this.load(),
+      error: (err) => {
+        this.errorMsg = err?.error?.error || 'Failed to delete quotation';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   // ---- Helpers ----
@@ -91,8 +121,11 @@ export class QuotationListComponent implements OnInit {
 
   // === Pro Corporate PDF (A4) ===
   async download(q: any) {
-    const biz = this.businessSettings.settings();
-    const logoDataUrl = await this.businessSettings.loadLogoAsDataUrl();
+    if (this.downloadingId === q._id) return;
+    this.downloadingId = q._id;
+    try {
+      const biz = this.businessSettings.settings();
+      const logoDataUrl = await this.businessSettings.loadLogoAsDataUrl();
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -245,6 +278,10 @@ export class QuotationListComponent implements OnInit {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(120);
     doc.text('This is a computer-generated quotation. No physical stamp required.', pageWidth / 2, 290, { align: 'center' });
 
-    doc.save(`Quotation_${q.quotationNo || q._id}.pdf`);
+      doc.save(`Quotation_${q.quotationNo || q._id}.pdf`);
+    } finally {
+      this.downloadingId = null;
+      this.cdr.markForCheck();
+    }
   }
 }

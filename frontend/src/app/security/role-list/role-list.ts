@@ -4,6 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { RbacService } from '../../services/rbac.service';
 import { AuthService } from '../../auth/auth';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 import { 
   LucideAngularModule, Shield, Plus, Copy, Trash2, Edit, Save, X, 
   Check, Info, CheckSquare, Square, ChevronRight, AlertTriangle 
@@ -12,7 +15,7 @@ import {
 @Component({
   selector: 'app-role-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, FormsModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './role-list.html',
   styleUrl: './role-list.css'
 })
@@ -20,6 +23,7 @@ export class RoleListComponent implements OnInit {
   private rbacService = inject(RbacService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  guard = new RequestGuard(this.cdr);
 
   readonly icons = {
     Shield, Plus, Copy, Trash2, Edit, Save, X, Check, Info, CheckSquare, 
@@ -165,6 +169,7 @@ export class RoleListComponent implements OnInit {
   }
 
   saveRole() {
+    if (this.guard.isBusy('saveRole')) return;
     if (!this.formRole.name.trim() || !this.formRole.code.trim()) {
       alert('Role Name and unique Code are required.');
       return;
@@ -178,7 +183,7 @@ export class RoleListComponent implements OnInit {
     };
 
     if (this.isEditing) {
-      this.rbacService.updateRole(this.editingRoleId, payload).subscribe({
+      this.guard.run('saveRole', this.rbacService.updateRole(this.editingRoleId, payload)).subscribe({
         next: () => {
           this.showEditor = false;
           this.loadData();
@@ -189,7 +194,7 @@ export class RoleListComponent implements OnInit {
       });
     } else {
       const createPayload = { ...payload, code: this.formRole.code };
-      this.rbacService.createRole(createPayload).subscribe({
+      this.guard.run('saveRole', this.rbacService.createRole(createPayload)).subscribe({
         next: () => {
           this.showEditor = false;
           this.loadData();
@@ -200,6 +205,8 @@ export class RoleListComponent implements OnInit {
   }
 
   deleteRole(role: any) {
+    const key = 'delete:' + role._id;
+    if (this.guard.isBusy(key)) return;
     if (role.isSystemRole) {
       alert(`System Role '${role.name}' cannot be deleted.`);
       return;
@@ -212,7 +219,7 @@ export class RoleListComponent implements OnInit {
 
     if (!confirm(`Are you sure you want to delete the role: ${role.name}? This cannot be undone.`)) return;
 
-    this.rbacService.deleteRole(role._id).subscribe({
+    this.guard.run(key, this.rbacService.deleteRole(role._id)).subscribe({
       next: (res) => {
         alert(res.message || 'Role deleted successfully');
         this.loadData();
@@ -230,16 +237,18 @@ export class RoleListComponent implements OnInit {
   }
 
   closeCloneModal() {
+    if (this.guard.isBusy('cloneRole')) return;
     this.showCloneModal = false;
   }
 
   confirmClone() {
+    if (this.guard.isBusy('cloneRole')) return;
     if (!this.cloneName.trim() || !this.cloneCode.trim()) {
       alert('Please fill out all clone parameters.');
       return;
     }
 
-    this.rbacService.cloneRole(this.sourceRoleToClone._id, this.cloneName, this.cloneCode).subscribe({
+    this.guard.run('cloneRole', this.rbacService.cloneRole(this.sourceRoleToClone._id, this.cloneName, this.cloneCode)).subscribe({
       next: () => {
         this.showCloneModal = false;
         this.loadData();

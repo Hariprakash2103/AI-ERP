@@ -1,23 +1,27 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import {
   BusinessSettingsService,
   LogoOption,
   DEFAULT_LOGO_URL,
 } from '../../services/business-settings.service';
 import { AuthService } from '../../auth/auth';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
 
 @Component({
   selector: 'app-business-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './business-settings.html',
   styleUrls: ['./business-settings.css'],
 })
 export class BusinessSettingsComponent implements OnInit {
   private settingsService = inject(BusinessSettingsService);
   private auth = inject(AuthService);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly defaultLogoUrl = DEFAULT_LOGO_URL;
 
@@ -190,6 +194,12 @@ export class BusinessSettingsComponent implements OnInit {
         logoUrl: this.selectedLogo.source === 'cloudinary' ? this.selectedLogo.url : '',
         logoPublicId: this.selectedLogo.source === 'cloudinary' ? this.selectedLogo.publicId : '',
       })
+      .pipe(
+        finalize(() => {
+          this.saving = false;
+          this.cdr.markForCheck();
+        })
+      )
       .subscribe({
         next: (updated) => {
           this.form = {
@@ -200,11 +210,9 @@ export class BusinessSettingsComponent implements OnInit {
             gstin: updated.gstin,
           };
           this.successMsg = 'Business settings saved and applied across the application.';
-          this.saving = false;
         },
         error: (err) => {
           this.errorMsg = err?.error?.error || 'Failed to save business settings.';
-          this.saving = false;
         },
       });
   }
@@ -252,22 +260,28 @@ export class BusinessSettingsComponent implements OnInit {
     this.uploadErrorMsg = '';
     this.uploadSuccessMsg = '';
 
-    this.settingsService.uploadLogo(this.selectedFile).subscribe({
-      next: (res) => {
-        this.selectedLogo = res.logo;
-        if (!this.logos.some((l) => l.publicId === res.logo.publicId || l.url === res.logo.url)) {
-          this.logos = [this.logos[0], res.logo, ...this.logos.slice(1)];
-        }
-        this.selectedFile = null;
-        this.selectedFilePreview = null;
-        this.uploadSuccessMsg = 'Logo uploaded to Cloudinary and set as active logo.';
-        this.uploading = false;
-      },
-      error: (err) => {
-        this.uploadErrorMsg =
-          err?.error?.error || 'Logo upload failed. Your current active logo was retained.';
-        this.uploading = false;
-      },
-    });
+    this.settingsService
+      .uploadLogo(this.selectedFile)
+      .pipe(
+        finalize(() => {
+          this.uploading = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: (res) => {
+          this.selectedLogo = res.logo;
+          if (!this.logos.some((l) => l.publicId === res.logo.publicId || l.url === res.logo.url)) {
+            this.logos = [this.logos[0], res.logo, ...this.logos.slice(1)];
+          }
+          this.selectedFile = null;
+          this.selectedFilePreview = null;
+          this.uploadSuccessMsg = 'Logo uploaded to Cloudinary and set as active logo.';
+        },
+        error: (err) => {
+          this.uploadErrorMsg =
+            err?.error?.error || 'Logo upload failed. Your current active logo was retained.';
+        },
+      });
   }
 }

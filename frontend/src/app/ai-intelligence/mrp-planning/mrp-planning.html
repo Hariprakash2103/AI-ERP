@@ -12,17 +12,20 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <button (click)="activeTab = 'mrp'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+      <button type="button" (click)="activeTab = 'mrp'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
         [ngClass]="activeTab === 'mrp' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
         MRP Matrix
       </button>
-      <button (click)="activeTab = 'recommendations'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
+      <button type="button" (click)="activeTab = 'recommendations'" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition"
         [ngClass]="activeTab === 'recommendations' ? 'bg-primary text-white' : 'bg-background border border-border text-textSecondary'">
         Recommendations ({{ recommendations.length }})
       </button>
-      <button *appCan="'mrp.calculate'" (click)="runCalculate()" [disabled]="calculating"
+      <button *appCan="'mrp.calculate'" type="button" (click)="runCalculate()"
+        appNoDoubleClick
+        [appNoDoubleClickBusy]="calculating"
         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">
-        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        <app-btn-spinner *ngIf="calculating"></app-btn-spinner>
+        <lucide-icon *ngIf="!calculating" [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
         {{ calculating ? 'Calculating...' : 'Calculate MRP' }}
       </button>
     </div>
@@ -207,22 +210,34 @@
               <td class="p-3">
                 <div class="flex flex-wrap gap-1.5">
                   <button *appCan="'purchaseRecommendation.approve'"
+                    type="button"
                     [hidden]="rec.workflowStatus !== 'PENDING_REVIEW' || rec.recommendedQuantity <= 0"
+                    [disabled]="guard.isBusy('reject:' + rec._id)"
                     (click)="openApproveModal(rec)"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700">
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-50">
                     <lucide-icon [name]="icons.Check" class="w-3 h-3"></lucide-icon> Approve / PO
                   </button>
                   <button *appCan="'purchaseRecommendation.approve'"
+                    type="button"
                     [hidden]="rec.workflowStatus !== 'PENDING_REVIEW'"
+                    appNoDoubleClick
+                    [appNoDoubleClickBusy]="guard.isBusy('reject:' + rec._id)"
                     (click)="rejectRec(rec)"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/15 text-red-500 text-[11px] font-semibold hover:bg-red-500/25">
-                    <lucide-icon [name]="icons.X" class="w-3 h-3"></lucide-icon> Reject
+                    <app-btn-spinner *ngIf="guard.isBusy('reject:' + rec._id)"></app-btn-spinner>
+                    <lucide-icon *ngIf="!guard.isBusy('reject:' + rec._id)" [name]="icons.X" class="w-3 h-3"></lucide-icon>
+                    {{ guard.isBusy('reject:' + rec._id) ? 'Rejecting...' : 'Reject' }}
                   </button>
                   <button *appCan="'purchase.update'"
+                    type="button"
                     [hidden]="rec.workflowStatus !== 'ORDERED' || rec.purchaseOrderId?.orderStatus !== 'ORDERED'"
+                    appNoDoubleClick
+                    [appNoDoubleClickBusy]="guard.isBusy('receive:' + rec._id)"
                     (click)="receiveGoods(rec)"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-[11px] font-semibold hover:opacity-90">
-                    <lucide-icon [name]="icons.PackageCheck" class="w-3 h-3"></lucide-icon> Receive Goods
+                    <app-btn-spinner *ngIf="guard.isBusy('receive:' + rec._id)"></app-btn-spinner>
+                    <lucide-icon *ngIf="!guard.isBusy('receive:' + rec._id)" [name]="icons.PackageCheck" class="w-3 h-3"></lucide-icon>
+                    {{ guard.isBusy('receive:' + rec._id) ? 'Receiving...' : 'Receive Goods' }}
                   </button>
                 </div>
               </td>
@@ -245,36 +260,44 @@
         Recommended: <strong>{{ reviewTarget.recommendedQuantity }}</strong>
       </p>
 
-      <div class="space-y-3 text-xs">
-        <label class="block space-y-1">
-          <span class="text-textSecondary font-medium">Approved Quantity (Modify if needed)</span>
-          <input type="number" min="1" [(ngModel)]="reviewQty" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
-        </label>
+      <form (ngSubmit)="confirmApprove()" novalidate class="space-y-4">
+        <div class="space-y-3 text-xs">
+          <label class="block space-y-1">
+            <span class="text-textSecondary font-medium">Approved Quantity (Modify if needed)</span>
+            <input type="number" name="reviewQty" min="1" [(ngModel)]="reviewQty" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary" />
+          </label>
 
-        <label class="flex items-center gap-2">
-          <input type="checkbox" [(ngModel)]="createPO" />
-          <span class="text-textPrimary font-medium">Create Purchase Order (Status: ORDERED — awaiting goods receipt)</span>
-        </label>
+          <label class="flex items-center gap-2">
+            <input type="checkbox" name="createPO" [(ngModel)]="createPO" />
+            <span class="text-textPrimary font-medium">Create Purchase Order (Status: ORDERED — awaiting goods receipt)</span>
+          </label>
 
-        <label *ngIf="createPO" class="block space-y-1">
-          <span class="text-textSecondary font-medium">Supplier</span>
-          <select [(ngModel)]="reviewSupplierId" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary">
-            <option *ngFor="let s of suppliers" [value]="s._id">
-              {{ s.name }} {{ s.leadTimeDays !== null && s.leadTimeDays !== undefined ? '(LT: ' + s.leadTimeDays + 'd)' : '' }}
-            </option>
-          </select>
-        </label>
+          <label *ngIf="createPO" class="block space-y-1">
+            <span class="text-textSecondary font-medium">Supplier</span>
+            <select name="reviewSupplierId" [(ngModel)]="reviewSupplierId" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary">
+              <option *ngFor="let s of suppliers" [value]="s._id">
+                {{ s.name }} {{ s.leadTimeDays !== null && s.leadTimeDays !== undefined ? '(LT: ' + s.leadTimeDays + 'd)' : '' }}
+              </option>
+            </select>
+          </label>
 
-        <label class="block space-y-1">
-          <span class="text-textSecondary font-medium">Manager Notes</span>
-          <textarea [(ngModel)]="reviewNotes" rows="2" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary"></textarea>
-        </label>
-      </div>
+          <label class="block space-y-1">
+            <span class="text-textSecondary font-medium">Manager Notes</span>
+            <textarea name="reviewNotes" [(ngModel)]="reviewNotes" rows="2" class="w-full px-3 py-2 rounded-lg bg-background border border-border text-textPrimary"></textarea>
+          </label>
+        </div>
 
-      <div class="flex justify-end gap-2 pt-2">
-        <button (click)="reviewTarget = null" class="px-4 py-2 rounded-xl text-xs border border-border text-textSecondary">Cancel</button>
-        <button (click)="confirmApprove()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Confirm Approval</button>
-      </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" [disabled]="guard.isBusy('approve')" (click)="reviewTarget = null" class="px-4 py-2 rounded-xl text-xs border border-border text-textSecondary disabled:opacity-50">Cancel</button>
+          <button type="submit"
+            appNoDoubleClick
+            [appNoDoubleClickBusy]="guard.isBusy('approve')"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1.5">
+            <app-btn-spinner *ngIf="guard.isBusy('approve')"></app-btn-spinner>
+            {{ guard.isBusy('approve') ? 'Approving...' : 'Confirm Approval' }}
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

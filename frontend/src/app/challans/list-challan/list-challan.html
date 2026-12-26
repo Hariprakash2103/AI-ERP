@@ -3,7 +3,7 @@
   <div class="page-header">
     <h1 class="page-title">📦 Delivery Challans</h1>
     <div class="page-controls">
-      <button class="btn primary" (click)="add()">
+      <button type="button" class="btn primary" (click)="add()">
         <span class="material-icons">add</span> New Challan
       </button>
     </div>
@@ -42,14 +42,17 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let c of challans | paginate: { itemsPerPage: pageSize, currentPage: page }">
+        <tr *ngFor="let c of challans | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: total }">
           <td>{{ c.challanNo }}</td>
           <td>{{ c.date | date:'shortDate' }}</td>
           <td>{{ c.items?.length || 0 }}</td>
           <td class="actions">
-            <button class="edit-btn" (click)="edit(c)">✏️ Edit</button>
-            <button class="download-btn" (click)="download(c)">⬇️ Download</button>
-            <button class="delete-btn" (click)="del(c)">🗑 Delete</button>
+            <button type="button" class="edit-btn" [disabled]="guard.isBusy('delete:' + c._id)" (click)="edit(c)">✏️ Edit</button>
+            <button type="button" class="download-btn" [disabled]="guard.isBusy('delete:' + c._id)" (click)="download(c)">⬇️ Download</button>
+            <button type="button" class="delete-btn app-btn-inline" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('delete:' + c._id)" (click)="del(c)">
+              <app-btn-spinner *ngIf="guard.isBusy('delete:' + c._id)"></app-btn-spinner>
+              <span>{{ guard.isBusy('delete:' + c._id) ? 'Deleting...' : '🗑 Delete' }}</span>
+            </button>
           </td>
         </tr>
       </tbody>

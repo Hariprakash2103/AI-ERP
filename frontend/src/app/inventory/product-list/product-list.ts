@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, NgZone } from '@angular/core';
+import { Component, OnInit, OnDestroy, NgZone, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ProductService } from '../product';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
@@ -8,11 +8,14 @@ import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { CanDirective } from '../../auth/permission.directive';
 import { LucideAngularModule, Search, Mic, Plus, Edit2, Trash2, X, Check, Filter, SlidersHorizontal, ArrowUpDown, Package, MapPin, TrendingUp } from 'lucide-angular';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-product-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, NgxPaginationModule, FormsModule, LucideAngularModule, CanDirective],
+  imports: [CommonModule, RouterModule, NgxPaginationModule, FormsModule, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './product-list.html'
 })
 export class ProductListComponent implements OnInit, OnDestroy {
@@ -51,12 +54,17 @@ export class ProductListComponent implements OnInit, OnDestroy {
   showFilters = false;
 
   private routerSub!: Subscription;
+  private loadSub?: Subscription;
+  readonly guard: RequestGuard;
 
   constructor(
     private service: ProductService,
     private router: Router,
-    private zone: NgZone
-  ) {}
+    private zone: NgZone,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
     this.loadProducts();
@@ -75,10 +83,12 @@ export class ProductListComponent implements OnInit, OnDestroy {
     if (this.routerSub) {
       this.routerSub.unsubscribe();
     }
+    this.loadSub?.unsubscribe();
   }
 
   loadProducts() {
-    this.service.getProducts().subscribe((res: any) => {
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.getProducts().subscribe((res: any) => {
       this.products = res || [];
       this.categories = [...new Set(this.products.map((p: any) => p.category))].filter(Boolean) as string[];
       this.applyFilters();
@@ -168,6 +178,9 @@ export class ProductListComponent implements OnInit, OnDestroy {
   }
 
   saveEdit(product: any) {
+    const key = 'save:' + product._id;
+    if (this.guard.isBusy(key)) return;
+
     // 1. Inputs validation
     if (!this.editCache.itemName || !this.editCache.itemName.trim()) {
       alert('Product Name is required!');
@@ -190,32 +203,32 @@ export class ProductListComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.service.updateProduct(product._id, this.editCache).subscribe({
-      next: (res) => {
+    this.guard.run(key, this.service.updateProduct(product._id, this.editCache)).subscribe({
+      next: () => {
         Object.assign(product, this.editCache); // Update reference with edited values
         this.cancelEdit();
         this.applyFilters();
       },
-      error: () => {
-        // Mock save for UI demonstration if backend fails
-        Object.assign(product, this.editCache);
-        this.cancelEdit();
-        this.applyFilters();
+      error: (err) => {
+        console.error('[ProductList] Update failed:', err);
+        alert(err?.error?.error || err?.error?.message || 'Failed to update product. Please try again.');
       }
     });
   }
 
   deleteProduct(product: any) {
+    const key = 'delete:' + product._id;
+    if (this.guard.isBusy(key)) return;
+
     if (confirm(`Delete product "${product.itemName}"?`)) {
-      this.service.deleteProduct(product._id).subscribe({
+      this.guard.run(key, this.service.deleteProduct(product._id)).subscribe({
         next: () => {
           this.products = this.products.filter((p) => p._id !== product._id);
           this.applyFilters();
         },
-        error: () => {
-          // Mock delete
-          this.products = this.products.filter((p) => p._id !== product._id);
-          this.applyFilters();
+        error: (err) => {
+          console.error('[ProductList] Delete failed:', err);
+          alert(err?.error?.error || err?.error?.message || 'Failed to delete product. Please try again.');
         }
       });
     }

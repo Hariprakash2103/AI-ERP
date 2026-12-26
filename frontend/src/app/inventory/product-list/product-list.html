@@ -188,12 +188,18 @@
             </td>
             <td class="px-8 py-6 text-right">
               <div class="flex items-center justify-end gap-3" *ngIf="editingId !== p._id">
-                <button *appCan="'product.update'" (click)="editProduct(p)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon></button>
-                <button *appCan="'product.delete'" (click)="deleteProduct(p)" class="p-3 bg-danger-color/5 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon></button>
+                <button type="button" *appCan="'product.update'" [disabled]="guard.isBusy('delete:' + p._id)" (click)="editProduct(p)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon></button>
+                <button type="button" *appCan="'product.delete'" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('delete:' + p._id)" (click)="deleteProduct(p)" class="p-3 bg-danger-color/5 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-soft hover-scale app-btn-inline">
+                  <app-btn-spinner *ngIf="guard.isBusy('delete:' + p._id)"></app-btn-spinner>
+                  <lucide-icon *ngIf="!guard.isBusy('delete:' + p._id)" [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+                </button>
               </div>
               <div class="flex items-center justify-end gap-3" *ngIf="editingId === p._id">
-                <button (click)="saveEdit(p)" class="p-3 bg-success-color text-white rounded-xl shadow-premium hover-scale transition-all"><lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon></button>
-                <button (click)="cancelEdit()" class="p-3 bg-surface border border-border text-danger-color rounded-xl hover:bg-danger-color/10 transition-all"><lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon></button>
+                <button type="button" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('save:' + p._id)" (click)="saveEdit(p)" class="p-3 bg-success-color text-white rounded-xl shadow-premium hover-scale transition-all app-btn-inline">
+                  <app-btn-spinner *ngIf="guard.isBusy('save:' + p._id)"></app-btn-spinner>
+                  <lucide-icon *ngIf="!guard.isBusy('save:' + p._id)" [name]="icons.Check" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button type="button" [disabled]="guard.isBusy('save:' + p._id)" (click)="cancelEdit()" class="p-3 bg-surface border border-border text-danger-color rounded-xl hover:bg-danger-color/10 transition-all"><lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon></button>
               </div>
             </td>
           </tr>
@@ -291,12 +297,20 @@
         <!-- Action Strip -->
         <div class="flex gap-3">
           <ng-container *ngIf="editingId !== p._id">
-            <button *appCan="'product.update'" (click)="editProduct(p)" class="flex-1 bg-surface border border-border text-textSecondary py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-primary/10 transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon> Modify</button>
-            <button *appCan="'product.delete'" (click)="deleteProduct(p)" class="flex-1 bg-danger-color/5 text-danger-color py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-danger-color hover:text-white transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon> Purge</button>
+            <button type="button" *appCan="'product.update'" [disabled]="guard.isBusy('delete:' + p._id)" (click)="editProduct(p)" class="flex-1 bg-surface border border-border text-textSecondary py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-primary/10 transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon> Modify</button>
+            <button type="button" *appCan="'product.delete'" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('delete:' + p._id)" (click)="deleteProduct(p)" class="flex-1 bg-danger-color/5 text-danger-color py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-danger-color hover:text-white transition-all flex justify-center items-center gap-2 hover-scale">
+              <app-btn-spinner *ngIf="guard.isBusy('delete:' + p._id)"></app-btn-spinner>
+              <lucide-icon *ngIf="!guard.isBusy('delete:' + p._id)" [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+              {{ guard.isBusy('delete:' + p._id) ? 'Purging...' : 'Purge' }}
+            </button>
           </ng-container>
           <ng-container *ngIf="editingId === p._id">
-            <button (click)="saveEdit(p)" class="flex-1 bg-success-color text-white py-4 rounded-2xl text-xs font-black uppercase tracking-widest shadow-premium hover-scale flex justify-center items-center gap-2 transition-all"><lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon> Authorize</button>
-            <button (click)="cancelEdit()" class="flex-1 bg-surface border border-border text-textSecondary py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-primary/10 transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon> Abort</button>
+            <button type="button" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('save:' + p._id)" (click)="saveEdit(p)" class="flex-1 bg-success-color text-white py-4 rounded-2xl text-xs font-black uppercase tracking-widest shadow-premium hover-scale flex justify-center items-center gap-2 transition-all">
+              <app-btn-spinner *ngIf="guard.isBusy('save:' + p._id)"></app-btn-spinner>
+              <lucide-icon *ngIf="!guard.isBusy('save:' + p._id)" [name]="icons.Check" class="w-4 h-4"></lucide-icon>
+              {{ guard.isBusy('save:' + p._id) ? 'Saving...' : 'Authorize' }}
+            </button>
+            <button type="button" [disabled]="guard.isBusy('save:' + p._id)" (click)="cancelEdit()" class="flex-1 bg-surface border border-border text-textSecondary py-4 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-primary/10 transition-all flex justify-center items-center gap-2 hover-scale"><lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon> Abort</button>
           </ng-container>
         </div>
       </div>

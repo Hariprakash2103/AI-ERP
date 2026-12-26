@@ -1,20 +1,28 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { NgxPaginationModule } from 'ngx-pagination';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { StatementService, LedgerRow, SupplierLedger, StatementFilters } from '../statement.service';
 import { PurchaseService } from '../purchase';
 import { BusinessSettingsService } from '../../services/business-settings.service';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-supplier-statement-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgxPaginationModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgxPaginationModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './supplier-statement-detail.html',
   styleUrls: ['./supplier-statement-detail.css']
 })
 export class SupplierStatementDetailComponent implements OnInit, OnDestroy {
+
+  guard!: RequestGuard;
+  private destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
 
   supplierId = '';
   supplier: any = null;
@@ -57,7 +65,9 @@ export class SupplierStatementDetailComponent implements OnInit, OnDestroy {
 
   // Payment Recording Modal State
   showPaymentModal = false;
-  savingPayment = false;
+  get savingPayment(): boolean {
+    return this.guard.isBusy('savePayment');
+  }
   activePaymentRow: LedgerRow | null = null;
   paymentForm = {
     invoiceNumber: '',
@@ -76,15 +86,18 @@ export class SupplierStatementDetailComponent implements OnInit, OnDestroy {
     private router: Router,
     private svc: StatementService,
     private purchaseService: PurchaseService,
-    public businessSettings: BusinessSettingsService
-  ) {}
+    public businessSettings: BusinessSettingsService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
     this.supplierId = this.route.snapshot.paramMap.get('id') || '';
     if (!this.supplierId) { this.router.navigate(['/supplier-statements']); return; }
 
     // Check if auto-print was requested
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (params['print'] === '1') {
         this.load(true);
       } else {
@@ -93,24 +106,32 @@ export class SupplierStatementDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  ngOnDestroy() { clearTimeout(this.toastTimer); }
+  ngOnDestroy() {
+    clearTimeout(this.toastTimer);
+    this.loadSub?.unsubscribe();
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
 
   load(autoPrint = false) {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.error = '';
     this.generatedAt = new Date();
     const filters = this.buildFilters();
-    this.svc.getStatement(this.supplierId, filters).subscribe({
+    this.loadSub = this.svc.getStatement(this.supplierId, filters).subscribe({
       next: res => {
         this.supplier = res.supplier;
         this.ledger = res.ledger;
         this.loading = false;
+        this.cdr.markForCheck();
         if (autoPrint) setTimeout(() => window.print(), 600);
       },
       error: err => {
         this.error = err?.error?.error || 'Failed to load statement';
         this.loading = false;
         this.showToast(this.error, 'error');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -289,8 +310,8 @@ export class SupplierStatementDetailComponent implements OnInit, OnDestroy {
   }
 
   savePaymentModal() {
+    if (this.guard.isBusy('savePayment')) return;
     if (!this.activePaymentRow || !this.activePaymentRow._id) return;
-    this.savingPayment = true;
     this.recalcPayment();
 
     const payload = {
@@ -302,16 +323,15 @@ export class SupplierStatementDetailComponent implements OnInit, OnDestroy {
       invoiceNumber: this.paymentForm.invoiceNumber
     };
 
-    this.purchaseService.updatePayment(this.activePaymentRow._id, payload).subscribe({
+    this.guard.run('savePayment', this.purchaseService.updatePayment(this.activePaymentRow._id, payload)).subscribe({
       next: () => {
-        this.savingPayment = false;
         this.showPaymentModal = false;
         this.showToast('Payment & remarks saved successfully! Statement updated.', 'success');
         this.load(); // Refresh statement and recalculate balances
       },
       error: (err: any) => {
-        this.savingPayment = false;
         this.showToast(err?.error?.error || 'Failed to save payment', 'error');
+        this.cdr.markForCheck();
       }
     });
   }

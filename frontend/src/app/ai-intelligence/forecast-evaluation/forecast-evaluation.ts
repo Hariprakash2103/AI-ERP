@@ -3,13 +3,16 @@ import { CommonModule } from '@angular/common';
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartOptions, registerables } from 'chart.js';
 import { LucideAngularModule, Award, Play, Info, BarChart3 } from 'lucide-angular';
+import { finalize } from 'rxjs/operators';
 import { AiIntelligenceService } from '../ai-intelligence.service';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
 
 @Component({
   selector: 'app-forecast-evaluation',
   standalone: true,
-  imports: [CommonModule, BaseChartDirective, LucideAngularModule, CanDirective],
+  imports: [CommonModule, BaseChartDirective, LucideAngularModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './forecast-evaluation.html'
 })
 export class ForecastEvaluationComponent implements OnInit {
@@ -81,20 +84,26 @@ export class ForecastEvaluationComponent implements OnInit {
   }
 
   runTrainAndEvaluate(): void {
+    if (this.training) return;
     this.training = true;
     this.message = '';
     this.error = '';
-    this.aiService.trainModel('WEEKLY').subscribe({
-      next: (res) => {
-        this.message = res.message || 'Training and chronological evaluation complete.';
-        this.training = false;
-        this.loadEvaluations();
-      },
-      error: (err) => {
-        this.error = err?.error?.error || 'Evaluation run failed.';
-        this.training = false;
-        this.cdr.detectChanges();
-      }
-    });
+    this.aiService
+      .trainModel('WEEKLY')
+      .pipe(
+        finalize(() => {
+          this.training = false;
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: (res) => {
+          this.message = res.message || 'Training and chronological evaluation complete.';
+          this.loadEvaluations();
+        },
+        error: (err) => {
+          this.error = err?.error?.error || 'Evaluation run failed.';
+        }
+      });
   }
 }

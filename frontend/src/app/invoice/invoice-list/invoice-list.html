@@ -93,13 +93,15 @@
 
       <!-- Bulk Edit Actions -->
       <div class="flex items-center gap-2 w-full lg:w-auto">
-        <button *ngIf="!isAnyEditing()" (click)="editAll()" class="w-full lg:w-auto bg-surface border border-border text-textPrimary hover:bg-primary/10 px-5 py-3 rounded-2xl text-sm font-bold transition-all shadow-soft flex items-center justify-center gap-2 hover-scale">
+        <button type="button" *ngIf="!isAnyEditing()" (click)="editAll()" class="w-full lg:w-auto bg-surface border border-border text-textPrimary hover:bg-primary/10 px-5 py-3 rounded-2xl text-sm font-bold transition-all shadow-soft flex items-center justify-center gap-2 hover-scale">
           <lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon> Edit All
         </button>
-        <button *ngIf="isAnyEditing()" (click)="saveAll()" class="w-full lg:w-auto bg-success-color text-white hover:bg-success-color/90 px-5 py-3 rounded-2xl text-sm font-bold transition-all shadow-premium flex items-center justify-center gap-2 hover-scale">
-          <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon> Save All
+        <button type="button" *ngIf="isAnyEditing()" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('saveAll')" (click)="saveAll()" class="w-full lg:w-auto bg-success-color text-white hover:bg-success-color/90 px-5 py-3 rounded-2xl text-sm font-bold transition-all shadow-premium flex items-center justify-center gap-2 hover-scale">
+          <app-btn-spinner *ngIf="guard.isBusy('saveAll')"></app-btn-spinner>
+          <lucide-icon *ngIf="!guard.isBusy('saveAll')" [name]="icons.Check" class="w-4 h-4"></lucide-icon>
+          {{ guard.isBusy('saveAll') ? 'Saving All...' : 'Save All' }}
         </button>
-        <button *ngIf="isAnyEditing()" (click)="cancelAll()" class="w-full lg:w-auto bg-surface border border-danger-color/30 text-danger-color hover:bg-danger-color/10 px-5 py-3 rounded-2xl text-sm font-bold transition-all shadow-soft flex items-center justify-center gap-2 hover-scale">
+        <button type="button" *ngIf="isAnyEditing()" [disabled]="guard.isBusy('saveAll')" (click)="cancelAll()" class="w-full lg:w-auto bg-surface border border-danger-color/30 text-danger-color hover:bg-danger-color/10 px-5 py-3 rounded-2xl text-sm font-bold transition-all shadow-soft flex items-center justify-center gap-2 hover-scale">
           <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon> Cancel All
         </button>
       </div>
@@ -204,21 +206,23 @@
               <td class="px-8 py-6 text-right" (click)="$event.stopPropagation()">
                 <div class="flex items-center justify-end gap-3">
                   <ng-container *ngIf="!inv.isEditing">
-                    <button *appCan="'invoice.update'" (click)="editInvoice(inv)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale" title="Edit Invoice inline">
+                    <button type="button" *appCan="'invoice.update'" [disabled]="guard.isBusy('delete:' + inv._id)" (click)="editInvoice(inv)" class="p-3 bg-surface border border-border text-textSecondary hover:bg-primary hover:text-white rounded-xl transition-all shadow-soft hover-scale" title="Edit Invoice inline">
                       <lucide-icon [name]="icons.Edit2" class="w-4 h-4"></lucide-icon>
                     </button>
-                    <button (click)="printFormalInvoice(inv)" class="p-3 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-xl transition-all shadow-sm" title="Generate PDF Report">
+                    <button type="button" [disabled]="guard.isBusy('delete:' + inv._id)" (click)="printFormalInvoice(inv)" class="p-3 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-xl transition-all shadow-sm" title="Generate PDF Report">
                       <lucide-icon [name]="icons.FileText" class="w-5 h-5"></lucide-icon>
                     </button>
-                    <button *appCan="'invoice.delete'" (click)="deleteInvoice(inv._id)" class="p-3 bg-danger-color/10 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-sm">
-                      <lucide-icon [name]="icons.Trash2" class="w-5 h-5"></lucide-icon>
+                    <button type="button" *appCan="'invoice.delete'" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('delete:' + inv._id)" (click)="deleteInvoice(inv._id)" class="p-3 bg-danger-color/10 text-danger-color hover:bg-danger-color hover:text-white rounded-xl transition-all shadow-sm app-btn-inline" title="Delete Invoice">
+                      <app-btn-spinner *ngIf="guard.isBusy('delete:' + inv._id)"></app-btn-spinner>
+                      <lucide-icon *ngIf="!guard.isBusy('delete:' + inv._id)" [name]="icons.Trash2" class="w-5 h-5"></lucide-icon>
                     </button>
                   </ng-container>
                   <ng-container *ngIf="inv.isEditing">
-                    <button (click)="saveInvoice(inv)" class="p-3 bg-success-color text-white rounded-xl shadow-premium hover-scale transition-all" title="Save changes">
-                      <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
+                    <button type="button" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll')" (click)="saveInvoice(inv)" class="p-3 bg-success-color text-white rounded-xl shadow-premium hover-scale transition-all app-btn-inline" title="Save changes">
+                      <app-btn-spinner *ngIf="guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll')"></app-btn-spinner>
+                      <lucide-icon *ngIf="!(guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll'))" [name]="icons.Check" class="w-4 h-4"></lucide-icon>
                     </button>
-                    <button (click)="cancelEdit(inv)" class="p-3 bg-surface border border-border text-danger-color rounded-xl hover:bg-danger-color/10 transition-all" title="Cancel edit">
+                    <button type="button" [disabled]="guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll')" (click)="cancelEdit(inv)" class="p-3 bg-surface border border-border text-danger-color rounded-xl hover:bg-danger-color/10 transition-all" title="Cancel edit">
                       <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
                     </button>
                   </ng-container>
@@ -371,8 +375,11 @@
               <button (click)="inv.showProducts = !inv.showProducts" class="p-4 bg-surface border border-border text-textSecondary rounded-2xl shadow-soft hover-scale"><lucide-icon [name]="inv.showProducts ? icons.ChevronUp : icons.ChevronDown" class="w-6 h-6"></lucide-icon></button>
             </ng-container>
             <ng-container *ngIf="inv.isEditing">
-              <button (click)="saveInvoice(inv)" class="p-4 bg-success-color text-white rounded-2xl shadow-premium hover-scale"><lucide-icon [name]="icons.Check" class="w-6 h-6"></lucide-icon></button>
-              <button (click)="cancelEdit(inv)" class="p-4 bg-surface border border-border text-danger-color rounded-2xl shadow-soft hover-scale"><lucide-icon [name]="icons.X" class="w-6 h-6"></lucide-icon></button>
+              <button type="button" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll')" (click)="saveInvoice(inv)" class="p-4 bg-success-color text-white rounded-2xl shadow-premium hover-scale app-btn-inline">
+                <app-btn-spinner *ngIf="guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll')"></app-btn-spinner>
+                <lucide-icon *ngIf="!(guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll'))" [name]="icons.Check" class="w-6 h-6"></lucide-icon>
+              </button>
+              <button type="button" [disabled]="guard.isBusy('save:' + inv._id) || guard.isBusy('saveAll')" (click)="cancelEdit(inv)" class="p-4 bg-surface border border-border text-danger-color rounded-2xl shadow-soft hover-scale"><lucide-icon [name]="icons.X" class="w-6 h-6"></lucide-icon></button>
             </ng-container>
           </div>
         </div>
@@ -394,7 +401,11 @@
           <ng-template #noProductsMobile>
             <p class="text-xs font-medium text-textSecondary italic">No line items recorded for this invoice.</p>
           </ng-template>
-          <button *appCan="'invoice.delete'" (click)="deleteInvoice(inv._id)" class="w-full py-3 bg-danger-color/5 text-danger-color text-xs font-black rounded-2xl border border-danger-color/10 flex items-center justify-center gap-2 mt-4"><lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon> Remove Permanent Record</button>
+          <button type="button" *appCan="'invoice.delete'" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('delete:' + inv._id)" (click)="deleteInvoice(inv._id)" class="w-full py-3 bg-danger-color/5 text-danger-color text-xs font-black rounded-2xl border border-danger-color/10 flex items-center justify-center gap-2 mt-4">
+            <app-btn-spinner *ngIf="guard.isBusy('delete:' + inv._id)"></app-btn-spinner>
+            <lucide-icon *ngIf="!guard.isBusy('delete:' + inv._id)" [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+            {{ guard.isBusy('delete:' + inv._id) ? 'Removing Record...' : 'Remove Permanent Record' }}
+          </button>
         </div>
       </div>
     </div>
@@ -435,35 +446,38 @@
       <h3 class="text-2xl font-black text-textPrimary tracking-tight mb-2">Generate Official Invoice</h3>
       <p class="text-sm text-textSecondary font-medium mb-8">Confirm the details below to generate the final PDF document.</p>
 
+      <form (ngSubmit)="confirmAddresses()">
       <div class="space-y-6">
         <div class="space-y-2">
           <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest ml-1">Filing Date</label>
-          <input type="date" [(ngModel)]="invoiceDate" class="w-full bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+          <input type="date" name="invoiceDate" [(ngModel)]="invoiceDate" [disabled]="guard.isBusy('pdf')" class="w-full bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
         </div>
 
         <div class="space-y-4">
           <label class="text-[10px] font-black text-textSecondary uppercase tracking-widest ml-1">Customer Billing Coordinates</label>
-          <input [(ngModel)]="tempBilling.name" placeholder="Full Business Name" class="w-full bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
-          <textarea [(ngModel)]="tempBilling.address" placeholder="Physical Address" class="w-full bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" rows="2"></textarea>
+          <input name="billingName" [(ngModel)]="tempBilling.name" [disabled]="guard.isBusy('pdf')" placeholder="Full Business Name" class="w-full bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+          <textarea name="billingAddress" [(ngModel)]="tempBilling.address" [disabled]="guard.isBusy('pdf')" placeholder="Physical Address" class="w-full bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" rows="2"></textarea>
           <div class="flex gap-4">
-            <input [(ngModel)]="tempBilling.city" placeholder="City / District" class="flex-1 bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
-            <input [(ngModel)]="tempBilling.state" placeholder="State Territory" class="flex-1 bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+            <input name="billingCity" [(ngModel)]="tempBilling.city" [disabled]="guard.isBusy('pdf')" placeholder="City / District" class="flex-1 bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
+            <input name="billingState" [(ngModel)]="tempBilling.state" [disabled]="guard.isBusy('pdf')" placeholder="State Territory" class="flex-1 bg-background border border-border rounded-2xl px-5 py-4 text-sm font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all">
           </div>
         </div>
       </div>
 
       <div class="flex flex-col sm:flex-row gap-4 mt-10">
-        <button (click)="cancelAddressForm()" class="py-4 px-6 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Abort</button>
-        <button (click)="generateWithExisting()"
+        <button type="button" [disabled]="guard.isBusy('pdf')" (click)="cancelAddressForm()" class="py-4 px-6 text-sm font-black text-textSecondary hover:bg-primary/10 rounded-2xl transition-all">Abort</button>
+        <button type="button" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('pdf') && pdfAction === 'existing'" [appNoDoubleClickDisabled]="guard.isBusy('pdf')" (click)="generateWithExisting()"
                 class="py-4 px-6 bg-accent text-white text-sm font-black rounded-2xl shadow-premium shadow-accent/30 hover-scale transition-all flex items-center justify-center gap-2">
-          Use Saved Details
+          <app-btn-spinner *ngIf="guard.isBusy('pdf') && pdfAction === 'existing'"></app-btn-spinner>
+          <span>{{ guard.isBusy('pdf') && pdfAction === 'existing' ? 'Generating PDF...' : 'Use Saved Details' }}</span>
         </button>
-        <button (click)="confirmAddresses()"
-                [disabled]="!tempBilling.name || !tempBilling.address || !tempBilling.city || !tempBilling.state || !invoiceDate"
-                class="flex-1 py-4 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all">
-          Authorize & Generate PDF
+        <button type="submit" appNoDoubleClick [appNoDoubleClickBusy]="guard.isBusy('pdf') && pdfAction === 'custom'" [appNoDoubleClickDisabled]="guard.isBusy('pdf') || !tempBilling.name || !tempBilling.address || !tempBilling.city || !tempBilling.state || !invoiceDate"
+                class="flex-1 py-4 bg-primary text-white text-sm font-black rounded-2xl shadow-premium shadow-primary/30 disabled:opacity-50 disabled:grayscale hover-scale transition-all flex items-center justify-center gap-2">
+          <app-btn-spinner *ngIf="guard.isBusy('pdf') && pdfAction === 'custom'"></app-btn-spinner>
+          <span>{{ guard.isBusy('pdf') && pdfAction === 'custom' ? 'Generating PDF...' : 'Authorize & Generate PDF' }}</span>
         </button>
       </div>
+      </form>
     </div>
   </div>
 </div>

@@ -152,9 +152,11 @@
       <div class="flex justify-end pt-2" *ngIf="canUpdate">
         <button
           type="submit"
-          [disabled]="saving"
-          class="px-5 py-2.5 rounded-lg bg-primary text-white font-medium hover:opacity-90 transition disabled:opacity-60"
+          appNoDoubleClick
+          [appNoDoubleClickBusy]="saving"
+          class="px-5 py-2.5 rounded-lg bg-primary text-white font-medium hover:opacity-90 transition disabled:opacity-60 app-btn-inline"
         >
+          <app-btn-spinner *ngIf="saving"></app-btn-spinner>
           {{ saving ? 'Saving...' : 'Save Business Settings' }}
         </button>
       </div>
@@ -199,9 +201,12 @@
         <button
           type="button"
           (click)="uploadNewLogo()"
-          [disabled]="!selectedFile || uploading || !cloudinaryConfigured"
-          class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
+          appNoDoubleClick
+          [appNoDoubleClickBusy]="uploading"
+          [appNoDoubleClickDisabled]="!selectedFile || !cloudinaryConfigured"
+          class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:opacity-90 transition disabled:opacity-50 app-btn-inline"
         >
+          <app-btn-spinner *ngIf="uploading"></app-btn-spinner>
           {{ uploading ? 'Uploading...' : 'Upload & Set Active' }}
         </button>
       </div>

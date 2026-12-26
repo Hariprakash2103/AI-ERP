@@ -1,15 +1,18 @@
-import { Component, OnInit, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, HostListener, ElementRef, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { PurchaseService } from '../purchase';
 import { ProductService } from '../../inventory/product';
 import { SupplierService } from '../../purchase/supplier';
 import { Router, RouterModule } from '@angular/router';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-add-purchase',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterModule],
+  imports: [FormsModule, CommonModule, RouterModule, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './add-purchase.html',
   styleUrls: ['./add-purchase.css']
 })
@@ -35,14 +38,20 @@ export class AddPurchaseComponent implements OnInit {
   productSearch: string[] = [];
   filteredProducts: any[][] = [];
   activeRow: number | null = null;
+  searchFocused = false;
+  submitBtnClicked = false;
+  readonly guard: RequestGuard;
 
   constructor(
     private service: PurchaseService,
     private productService: ProductService,
     private supplierService: SupplierService,
     private router: Router,
-    private elRef: ElementRef
-  ) {}
+    private elRef: ElementRef,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
     this.loadProducts();
@@ -157,7 +166,28 @@ export class AddPurchaseComponent implements OnInit {
     }
   }
 
+  onFormSubmit() {
+    const fromBtn = this.submitBtnClicked;
+    this.submitBtnClicked = false;
+    const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    if (!fromBtn && (this.searchFocused || active?.classList?.contains('product-search-input'))) {
+      return;
+    }
+    this.save();
+  }
+
   save() {
+    if (this.guard.isBusy('save')) return;
+
+    if (!this.purchase.supplierId) {
+      alert('Please select a supplier before saving the purchase.');
+      return;
+    }
+    if (!this.purchase.invoiceDate) {
+      alert('Please select an invoice date.');
+      return;
+    }
+
     this.purchase.totalValue = this.getTotalPurchaseValue();
     const net = this.getNetPayable();
     if (this.purchase.paymentStatus === 'Paid') {
@@ -171,15 +201,32 @@ export class AddPurchaseComponent implements OnInit {
       this.purchase.balanceAmount = Math.max(0, net - this.purchase.paidAmount);
     }
 
-    this.service.addPurchase(this.purchase).subscribe(() => this.router.navigate(['/purchases']));
+    this.guard.run('save', this.service.addPurchase(this.purchase)).subscribe({
+      next: () => this.router.navigate(['/purchases']),
+      error: (err) => {
+        console.error('[AddPurchase] Save failed:', err);
+        alert(err?.error?.error || err?.error?.message || 'Failed to save purchase.');
+      }
+    });
   }
 
   addSupplier() {
-    this.supplierService.addSupplier(this.newSupplier).subscribe((res: any) => {
-      this.suppliers.push(res);
-      this.purchase.supplierId = res._id;
-      this.newSupplier = { name: '', contact: '', address: '', gstNo: '' };
-      this.showSupplierForm = false;
+    if (this.guard.isBusy('addSupplier')) return;
+    if (!String(this.newSupplier.name || '').trim()) {
+      alert('Supplier name is required.');
+      return;
+    }
+    this.guard.run('addSupplier', this.supplierService.addSupplier(this.newSupplier)).subscribe({
+      next: (res: any) => {
+        this.suppliers.push(res);
+        this.purchase.supplierId = res._id;
+        this.newSupplier = { name: '', contact: '', address: '', gstNo: '' };
+        this.showSupplierForm = false;
+      },
+      error: (err) => {
+        console.error('[AddPurchase] Add supplier failed:', err);
+        alert(err?.error?.error || err?.error?.message || 'Failed to add supplier.');
+      }
     });
   }
 }

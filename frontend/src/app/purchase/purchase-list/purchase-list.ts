@@ -1,20 +1,23 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute, NavigationEnd } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { PurchaseService } from '../purchase';
 import { StatementService } from '../statement.service';
 import { NgxPaginationModule } from 'ngx-pagination';
-import { Subscription } from 'rxjs';
-import { filter } from 'rxjs/operators';
+import { Subject, Subscription } from 'rxjs';
+import { filter, takeUntil } from 'rxjs/operators';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { CanDirective } from '../../auth/permission.directive';
+import { NoDoubleClickDirective } from '../../shared/no-double-click.directive';
+import { BtnSpinnerComponent } from '../../shared/btn-spinner.component';
+import { RequestGuard } from '../../shared/request-guard';
 
 @Component({
   selector: 'app-purchase-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, NgxPaginationModule, CanDirective],
+  imports: [CommonModule, RouterModule, FormsModule, NgxPaginationModule, CanDirective, NoDoubleClickDirective, BtnSpinnerComponent],
   templateUrl: './purchase-list.html',
   styleUrls: ['./purchase-list.css']
 })
@@ -69,16 +72,21 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
 
   targetPurchaseId: string | null = null;
   private routerSub!: Subscription;
+  private destroy$ = new Subject<void>();
+  readonly guard: RequestGuard;
 
   constructor(
     private service: PurchaseService,
     private router: Router,
     private route: ActivatedRoute,
-    private statementService: StatementService
-  ) {}
+    private statementService: StatementService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.guard = new RequestGuard(this.cdr);
+  }
 
   ngOnInit() {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (params['id']) {
         this.targetPurchaseId = params['id'];
         this.expandedId = params['id'];
@@ -88,7 +96,7 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       }
     });
 
-    this.service.getPurchases().subscribe((res: any) => {
+    this.service.getPurchases().pipe(takeUntil(this.destroy$)).subscribe((res: any) => {
       this.purchases = res || [];
       this.applyFilters();
       if (this.targetPurchaseId) {
@@ -104,6 +112,8 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.routerSub?.unsubscribe();
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   addPurchase() {
@@ -143,11 +153,9 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
     this.backupPurchase = null;
   }
 
-  savingId: string | null = null;
-
   saveEdit(purchase: any) {
-    if (this.savingId === purchase._id) return;
-    this.savingId = purchase._id;
+    const key = 'save:' + purchase._id;
+    if (this.guard.isBusy(key)) return;
 
     purchase.totalValue = purchase.products.reduce(
       (sum: number, prod: any) => sum + (prod.qty * prod.purchasePrice), 0
@@ -167,42 +175,46 @@ export class PurchaseListComponent implements OnInit, OnDestroy {
       purchase.balanceAmount = Math.max(0, netPayable - purchase.paidAmount);
     }
 
-
-    this.service.updatePurchase(purchase._id, purchase).subscribe({
+    this.guard.run(key, this.service.updatePurchase(purchase._id, purchase)).subscribe({
       next: () => {
-        this.savingId = null;
         this.editingId = null;
         this.backupPurchase = null;
         this.applyFilters();
-      if (this.targetPurchaseId) {
-        this.expandedId = this.targetPurchaseId;
-        const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
-        if (targetIdx !== -1) {
-          this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+        if (this.targetPurchaseId) {
+          this.expandedId = this.targetPurchaseId;
+          const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
+          if (targetIdx !== -1) {
+            this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+          }
         }
-      }
-
       },
-      error: (err: any) => { this.savingId = null; console.error('Update failed:', err); }
+      error: (err: any) => {
+        console.error('Update failed:', err);
+        alert(err?.error?.error || err?.error?.message || 'Failed to update purchase.');
+      }
     });
   }
 
   deletePurchase(id: string) {
+    const key = 'delete:' + id;
+    if (this.guard.isBusy(key)) return;
     if (confirm('Are you sure you want to delete this purchase?')) {
-      this.service.deletePurchase(id).subscribe({
+      this.guard.run(key, this.service.deletePurchase(id)).subscribe({
         next: () => {
           this.purchases = this.purchases.filter(p => p._id !== id);
           this.applyFilters();
-      if (this.targetPurchaseId) {
-        this.expandedId = this.targetPurchaseId;
-        const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
-        if (targetIdx !== -1) {
-          this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
-        }
-      }
-
+          if (this.targetPurchaseId) {
+            this.expandedId = this.targetPurchaseId;
+            const targetIdx = this.filteredPurchases.findIndex(p => p._id === this.targetPurchaseId);
+            if (targetIdx !== -1) {
+              this.page = Math.floor(targetIdx / this.itemsPerPage) + 1;
+            }
+          }
         },
-        error: (err: any) => console.error('Delete failed:', err)
+        error: (err: any) => {
+          console.error('Delete failed:', err);
+          alert(err?.error?.error || err?.error?.message || 'Failed to delete purchase.');
+        }
       });
     }
   }
